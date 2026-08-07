@@ -1,0 +1,642 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI RPH Generator v0.1</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Font -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <!-- Custom CSS -->
+  <link rel="stylesheet" href="style.css">
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif']
+          },
+          colors: {
+            primary: '#2563EB'
+          }
+        }
+      }
+    }
+  </script>
+</head>
+<body class="bg-slate-50 font-sans text-slate-800">
+
+  <div class="min-h-screen flex">
+
+<!-- Sidebar -->
+<aside id="sidebar" class="w-72 bg-white border-r border-slate-200 shadow-sm fixed md:static inset-y-0 left-0 z-50 transform -translate-x-full md:translate-x-0 transition-transform duration-300 flex flex-col">
+
+<!-- Header Sidebar -->
+  <div class="h-20 flex items-center px-6 border-b border-slate-200 shrink-0">
+    <!-- 👇 LOGO Gambar airph.png menggantikan petak biru lama 👇 -->
+    <img src="airph.png" alt="AI RPH Logo" class="w-11 h-11 object-contain rounded-xl shadow-md">
+    
+    <div class="ml-3">
+      <h1 class="font-bold text-lg text-slate-900">AI RPH</h1>
+      <p class="text-xs text-slate-500">Generator v0.1</p>
+    </div>
+  </div>
+
+  <!-- Menu Navigasi -->
+  <nav class="menu p-4 space-y-2 flex-1 overflow-y-auto">
+
+    <!-- 1. Dashboard -->
+    <button type="button" data-page="dashboard" onclick="changePage('dashboard')" class="menu-item w-full flex items-center gap-3 px-4 py-3 rounded-xl bg-blue-50 text-blue-600 font-semibold border border-blue-100 transition-colors cursor-pointer text-left">
+      <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9.75L12 3l9 6.75V21a.75.75 0 01-.75.75h-5.25v-6h-6v6H3.75A.75.75 0 013 21V9.75z" />
+      </svg>
+      <span>Dashboard</span>
+    </button>
+
+    <!-- 2. Jadual Waktu -->
+    <button type="button" data-page="timetable" onclick="changePage('timetable')" class="menu-item w-full flex items-center gap-3 px-4 py-3 rounded-xl text-slate-700 hover:bg-slate-100 hover:text-slate-900 transition-colors cursor-pointer text-left">
+      <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10m-10 4h10m-10 4h6m5-15H6a2 2 0 00-2 2v14a2 2 0 002 2h12a2 2 0 002-2V8l-4-4z" />
+      </svg>
+      <span>Jadual Waktu</span>
+    </button>
+
+    <!-- 3. Buku Teks -->
+    <button type="button" data-page="textbook" onclick="changePage('textbook')" class="menu-item w-full flex items-center gap-3 px-4 py-3 rounded-xl text-slate-700 hover:bg-slate-100 hover:text-slate-900 transition-colors cursor-pointer text-left">
+      <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5s3.332.477 4.5 1.253v13C19.832 18.477 18.246 18 16.5 18s-3.332.477-4.5 1.253" />
+      </svg>
+      <span>Buku Teks</span>
+    </button>
+
+    <!-- 4. Jana RPH -->
+    <button type="button" data-page="generator" onclick="changePage('generator')" class="menu-item w-full flex items-center gap-3 px-4 py-3 rounded-xl text-slate-700 hover:bg-slate-100 hover:text-slate-900 transition-colors cursor-pointer text-left">
+      <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6M8 2h8a2 2 0 012 2v16l-6-3-6 3V4a2 2 0 012-2z" />
+      </svg>
+      <span>Jana RPH</span>
+    </button>
+
+    <!-- 5. Rekod RPH -->
+    <button type="button" data-page="records" onclick="changePage('records')" class="menu-item w-full flex items-center gap-3 px-4 py-3 rounded-xl text-slate-700 hover:bg-slate-100 hover:text-slate-900 transition-colors cursor-pointer text-left">
+      <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 8h14M5 8a2 2 0 01-2-2V5a2 2 0 012-2h14a2 2 0 012 2v1a2 2 0 01-2 2M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4" />
+      </svg>
+      <span>Rekod RPH</span>
+    </button>
+
+    <!-- 6. Cetak RPH (BARU) -->
+    <button type="button" data-page="cetak" onclick="changePage('cetak')" class="menu-item w-full flex items-center gap-3 px-4 py-3 rounded-xl text-slate-700 hover:bg-slate-100 hover:text-slate-900 transition-colors cursor-pointer text-left">
+      <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+      </svg>
+      <span>Cetak RPH</span>
+    </button>
+
+    <!-- 7. Tetapan -->
+    <button type="button" data-page="settings" onclick="changePage('settings')" class="menu-item w-full flex items-center gap-3 px-4 py-3 rounded-xl text-slate-700 hover:bg-slate-100 hover:text-slate-900 transition-colors cursor-pointer text-left">
+      <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317a1.724 1.724 0 013.35 0l.172.689a1.724 1.724 0 001.293 1.293l.689.172a1.724 1.724 0 010 3.35l-.689.172a1.724 1.724 0 00-1.293 1.293l-.172.689a1.724 1.724 0 01-3.35 0l-.172-.689a1.724 1.724 0 00-1.293-1.293l-.689-.172a1.724 1.724 0 010-3.35l.689-.172a1.724 1.724 0 001.293-1.293l.172-.689z" />
+      </svg>
+      <span>Tetapan</span>
+    </button>
+
+  </nav>
+
+  <!-- Footer Sidebar -->
+  <div class="p-4 border-t border-slate-200 bg-slate-50 shrink-0">
+    <div class="text-xs text-slate-500 text-center">
+      © 2026 AI RPH Generator
+    </div>
+  </div>
+
+</aside>
+
+<!-- Content -->
+  <main class="flex-1 p-4 md:p-8 bg-slate-50 min-h-screen">
+
+    <!-- ==================== 1. HALAMAN DASHBOARD ==================== -->
+    <div id="page-dashboard" class="page-content space-y-8">
+      
+      <!-- Welcome Section -->
+      <section class="bg-gradient-to-r from-blue-600 to-blue-800 text-white rounded-3xl p-8 md:p-10 shadow-2xl relative overflow-hidden">
+        <div class="absolute top-0 right-0 -mr-16 -mt-16 w-64 h-64 rounded-full bg-white opacity-10 blur-3xl"></div>
+        <div class="relative z-10 max-w-2xl">
+          <h1 class="text-3xl md:text-5xl font-extrabold mb-4 tracking-tight">Selamat Datang ke AI RPH Generator</h1>
+          <p class="text-blue-100 text-lg md:text-xl leading-relaxed font-light">
+            Sistem pintar untuk membantu guru menjana Rancangan Pengajaran Harian berdasarkan jadual waktu dan kandungan buku teks.
+          </p>
+          <div class="mt-8 flex flex-wrap gap-4">
+            <button onclick="changePage('generator')" class="bg-white text-blue-700 font-bold px-6 py-3.5 rounded-xl shadow-lg hover:shadow-xl hover:-translate-y-0.5 focus:ring-4 focus:ring-blue-300 transition-all duration-300 cursor-pointer">
+              ✨ Jana RPH Sekarang
+            </button>
+            <button onclick="changePage('textbook')" class="bg-blue-500/20 border border-blue-300/50 backdrop-blur-sm text-white font-semibold px-6 py-3.5 rounded-xl hover:bg-blue-500/40 focus:ring-4 focus:ring-blue-300 transition-all duration-300 cursor-pointer">
+              📚 Muat Naik Buku
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Stats Dashboard -->
+      <section>
+        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-6">
+          
+          <!-- Card 1: Jadual Waktu -->
+          <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm hover:shadow-md transition-shadow">
+            <div class="flex items-center justify-between mb-4">
+              <div class="w-12 h-12 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                </svg>
+              </div>
+              <span id="stat-timetable-badge" class="text-xs font-bold px-3 py-1 rounded-full bg-amber-100 text-amber-700">Belum</span>
+            </div>
+            <p class="text-sm font-medium text-slate-500">Jadual Waktu</p>
+            <p id="stat-timetable-count" class="text-2xl font-bold mt-1 text-slate-800">0 Kelas</p>
+          </div>
+
+          <!-- Card 2: Buku Teks -->
+          <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm hover:shadow-md transition-shadow">
+            <div class="flex items-center justify-between mb-4">
+              <div class="w-12 h-12 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5s3.332.477 4.5 1.253v13C19.832 18.477 18.246 18 16.5 18s-3.332.477-4.5 1.253" />
+                </svg>
+              </div>
+              <span id="stat-textbook-badge" class="text-xs font-bold px-3 py-1 rounded-full bg-red-100 text-red-700">Tiada</span>
+            </div>
+            <p class="text-sm font-medium text-slate-500">Buku Teks</p>
+            <p id="stat-textbook-count" class="text-2xl font-bold mt-1 text-slate-800">0 Buku</p>
+          </div>
+
+          <!-- Card 3: RPH Tersimpan -->
+          <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm hover:shadow-md transition-shadow">
+            <div class="flex items-center justify-between mb-4">
+              <div class="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                </svg>
+              </div>
+              <span id="stat-records-badge" class="text-xs font-bold px-3 py-1 rounded-full bg-emerald-100 text-emerald-700">Aktif</span>
+            </div>
+            <p class="text-sm font-medium text-slate-500">RPH Tersimpan</p>
+            <p id="stat-records-count" class="text-2xl font-bold mt-1 text-slate-800">0 RPH</p>
+          </div>
+
+          <!-- Card 4: Status Sistem / API -->
+          <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm hover:shadow-md transition-shadow">
+            <div class="flex items-center justify-between mb-4">
+              <div class="w-12 h-12 rounded-xl bg-green-50 text-green-600 flex items-center justify-center">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 01-18 0z" />
+                </svg>
+              </div>
+              <span id="stat-api-badge" class="text-xs font-bold px-3 py-1 rounded-full bg-green-100 text-green-700">Sedia</span>
+            </div>
+            <p class="text-sm font-medium text-slate-500">Status Enjin AI</p>
+            <p id="stat-api-status" class="text-2xl font-bold mt-1 text-slate-800">Bersedia</p>
+          </div>
+
+        </div>
+      </section>
+
+      <!-- Quick Actions -->
+      <section class="bg-white rounded-3xl border border-slate-200 shadow-sm p-6 md:p-8">
+        <div class="mb-6">
+          <h3 class="text-xl font-bold text-slate-900">Tindakan Pantas</h3>
+          <p class="text-sm text-slate-500 mt-1">Mulakan persediaan sistem anda di sini.</p>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+          <button onclick="changePage('timetable')" class="group border border-slate-200 rounded-2xl p-6 text-left hover:border-blue-300 hover:bg-blue-50/50 hover:shadow-md transition-all duration-300 cursor-pointer">
+            <div class="w-12 h-12 rounded-xl bg-blue-100 text-blue-700 flex items-center justify-center mb-4">
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+              </svg>
+            </div>
+            <h4 class="font-bold text-slate-900 mb-1">Tambah Jadual</h4>
+            <p class="text-sm text-slate-500 leading-relaxed">Masukkan jadual waktu guru dan butiran kelas.</p>
+          </button>
+
+          <button onclick="changePage('textbook')" class="group border border-slate-200 rounded-2xl p-6 text-left hover:border-purple-300 hover:bg-purple-50/50 hover:shadow-md transition-all duration-300 cursor-pointer">
+            <div class="w-12 h-12 rounded-xl bg-purple-100 text-purple-700 flex items-center justify-center mb-4">
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+              </svg>
+            </div>
+            <h4 class="font-bold text-slate-900 mb-1">Muat Naik Buku</h4>
+            <p class="text-sm text-slate-500 leading-relaxed">Muat naik fail PDF atau imej buku teks.</p>
+          </button>
+
+          <button onclick="changePage('generator')" class="group border border-slate-200 rounded-2xl p-6 text-left hover:border-emerald-300 hover:bg-emerald-50/50 hover:shadow-md transition-all duration-300 cursor-pointer">
+            <div class="w-12 h-12 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center mb-4">
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
+              </svg>
+            </div>
+            <h4 class="font-bold text-slate-900 mb-1">Jana RPH</h4>
+            <p class="text-sm text-slate-500 leading-relaxed">Pilih tarikh dan jana RPH secara automatik.</p>
+          </button>
+        </div>
+      </section>
+
+    </div>
+
+    <!-- ==================== 2. HALAMAN JADUAL WAKTU ==================== -->
+    <div id="page-timetable" class="page-content hidden space-y-8">
+      
+      <!-- Form Tambah Jadual Waktu -->
+      <div class="bg-white rounded-3xl border border-slate-200 shadow-sm p-6 md:p-8">
+        <h3 class="text-xl font-bold text-slate-900 mb-4">Tambah Jadual Waktu</h3>
+        <form id="form-timetable" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
+          <div>
+            <label class="block text-sm font-semibold text-slate-700 mb-1">Hari</label>
+            <select id="tt-hari" class="w-full border border-slate-200 rounded-xl p-3 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-blue-500 outline-none" required>
+              <option value="Isnin">Isnin</option>
+              <option value="Selasa">Selasa</option>
+              <option value="Rabu">Rabu</option>
+              <option value="Khamis">Khamis</option>
+              <option value="Jumaat">Jumaat</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-sm font-semibold text-slate-700 mb-1">Masa Mula</label>
+            <input type="time" id="tt-masa-mula" class="w-full border border-slate-200 rounded-xl p-3 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-blue-500 outline-none" required />
+          </div>
+          <div>
+            <label class="block text-sm font-semibold text-slate-700 mb-1">Masa Tamat</label>
+            <input type="time" id="tt-masa-tamat" class="w-full border border-slate-200 rounded-xl p-3 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-blue-500 outline-none" required />
+          </div>
+          <div>
+            <label class="block text-sm font-semibold text-slate-700 mb-1">Kelas</label>
+            <input type="text" id="tt-kelas" placeholder="Contoh: 5 Cemerlang" class="w-full border border-slate-200 rounded-xl p-3 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-blue-500 outline-none" required />
+          </div>
+          <div>
+            <label class="block text-sm font-semibold text-slate-700 mb-1">Subjek</label>
+            <input type="text" id="tt-subjek" placeholder="Contoh: Sains" class="w-full border border-slate-200 rounded-xl p-3 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-blue-500 outline-none" required />
+          </div>
+          <div class="md:col-span-2 lg:col-span-5 text-right mt-2">
+            <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white font-bold px-6 py-3 rounded-xl transition shadow cursor-pointer">
+              + Simpan Jadual
+            </button>
+          </div>
+        </form>
+      </div>
+
+<!-- Senarai Jadual Waktu (Bentuk Kad) -->
+<div class="bg-white rounded-3xl border border-slate-200 shadow-sm p-6 md:p-8">
+  <h3 class="text-xl font-bold text-slate-900 mb-6">Senarai Jadual Waktu</h3>
+  
+  <!-- Kontena Grid Kad (Menggantikan Table) -->
+  <div id="timetable-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+    <!-- Data kad jadual waktu dipaparkan oleh JavaScript di sini -->
+  </div>
+</div>
+</div>
+
+    <!-- ==================== 3. HALAMAN BUKU TEKS ==================== -->
+    <div id="page-textbook" class="page-content hidden space-y-8">
+      
+      <!-- Borang Muat Naik Buku Teks -->
+      <div class="bg-white rounded-3xl border border-slate-200 shadow-sm p-6 md:p-8">
+        <h3 class="text-xl font-bold text-slate-900 mb-2">Muat Naik Buku Teks</h3>
+        <p class="text-sm text-slate-500 mb-6">Muat naik fail PDF atau imej buku teks untuk dianalisis oleh AI bagi penjanaan RPH.</p>
+
+        <form id="form-textbook" class="space-y-4">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-sm font-semibold text-slate-700 mb-1">Nama Buku / Tajuk</label>
+              <input type="text" id="tb-title" placeholder="Contoh: Buku Teks Sains Tingkatan 5" class="w-full border border-slate-200 rounded-xl p-3 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-blue-500 outline-none" required />
+            </div>
+            <div>
+              <label class="block text-sm font-semibold text-slate-700 mb-1">Tingkatan / Darjah</label>
+              <select id="tb-grade" class="w-full border border-slate-200 rounded-xl p-3 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-blue-500 outline-none" required>
+                <option value="">Pilih Tingkatan/Darjah</option>
+                <option value="Tingkatan 1">Tingkatan 1</option>
+                <option value="Tingkatan 2">Tingkatan 2</option>
+                <option value="Tingkatan 3">Tingkatan 3</option>
+                <option value="Tingkatan 4">Tingkatan 4</option>
+                <option value="Tingkatan 5">Tingkatan 5</option>
+                <option value="Tahun 1">Tahun 1</option>
+                <option value="Tahun 2">Tahun 2</option>
+                <option value="Tahun 3">Tahun 3</option>
+                <option value="Tahun 4">Tahun 4</option>
+                <option value="Tahun 5">Tahun 5</option>
+                <option value="Tahun 6">Tahun 6</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Zone Drop File -->
+          <div class="border-2 border-dashed border-slate-300 rounded-2xl p-6 text-center bg-slate-50 hover:bg-blue-50/50 hover:border-blue-400 transition cursor-pointer relative" id="drop-zone">
+            <input type="file" id="tb-file" accept=".pdf,image/*" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer" required />
+            <div class="space-y-2">
+              <div class="w-12 h-12 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center mx-auto">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+                </svg>
+              </div>
+              <p class="font-medium text-slate-700" id="file-label">Klik atau seret fail PDF / Imej ke sini</p>
+              <p class="text-xs text-slate-400">PDF, PNG, JPG (Maksimum 20MB)</p>
+            </div>
+          </div>
+
+          <div class="text-right">
+            <button type="submit" class="bg-purple-600 hover:bg-purple-700 text-white font-bold px-6 py-3 rounded-xl transition shadow cursor-pointer">
+              + Muat Naik Buku
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Senarai Buku Teks -->
+      <div class="bg-white rounded-3xl border border-slate-200 shadow-sm p-6 md:p-8">
+        <h3 class="text-xl font-bold text-slate-900 mb-4">Senarai Buku Teks Terkumpul</h3>
+        <div id="textbook-list" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          <!-- Cards dipaparkan oleh JS -->
+        </div>
+      </div>
+
+    </div>
+
+    <!-- ==================== 4. HALAMAN JANA RPH ==================== -->
+    <div id="page-generator" class="page-content hidden space-y-8">
+      
+      <!-- Borang Tetapan Penjanaan RPH -->
+      <div class="bg-white rounded-3xl border border-slate-200 shadow-sm p-6 md:p-8">
+        <h3 class="text-xl font-bold text-slate-900 mb-2">Pilih Parameter RPH</h3>
+        <p class="text-sm text-slate-500 mb-6">Pilih kelas dari jadual waktu dan buku teks. Sistem akan menjana draf RPH secara automatik.</p>
+
+        <form id="form-generate-rph" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div>
+            <label class="block text-sm font-semibold text-slate-700 mb-1">Tarikh</label>
+            <input type="date" id="gen-date" class="w-full border border-slate-200 rounded-xl p-3 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-blue-500 outline-none" required />
+          </div>
+
+          <div>
+            <label class="block text-sm font-semibold text-slate-700 mb-1">Pilih Sesi Kelas (Dari Jadual)</label>
+            <select id="gen-timetable-id" class="w-full border border-slate-200 rounded-xl p-3 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-blue-500 outline-none" required>
+              <option value="">-- Sila Pilih Kelas --</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-sm font-semibold text-slate-700 mb-1">Buku Teks Rujukan</label>
+            <select id="gen-textbook-id" class="w-full border border-slate-200 rounded-xl p-3 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-blue-500 outline-none" required>
+              <option value="">-- Sila Pilih Buku Teks --</option>
+            </select>
+          </div>
+
+          <div class="md:col-span-2">
+            <label class="block text-sm font-semibold text-slate-700 mb-1">Bab / Tajuk / Muka Surat</label>
+            <input type="text" id="gen-topic" placeholder="Contoh: Bab 2: Ekosistem (Muka Surat 40-45)" class="w-full border border-slate-200 rounded-xl p-3 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-blue-500 outline-none" required />
+          </div>
+
+          <div>
+            <label class="block text-sm font-semibold text-slate-700 mb-1">Aras Murid</label>
+            <select id="gen-level" class="w-full border border-slate-200 rounded-xl p-3 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-blue-500 outline-none">
+              <option value="Sederhana / Pelbagai">Sederhana / Pelbagai</option>
+              <option value="Cemerlang">Cemerlang / Tinggi</option>
+              <option value="Pemulihan">Pemulihan / Lemah</option>
+            </select>
+          </div>
+
+          <div class="md:col-span-2 lg:col-span-3 text-right mt-2">
+            <button type="submit" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-6 py-3 rounded-xl transition shadow flex items-center justify-center gap-2 ml-auto cursor-pointer">
+              <span>✨</span> Jana Draf RPH Automatik
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Paparan Hasil RPH (Boleh Semak & Edit Direct) -->
+      <div id="rph-result-container" class="hidden space-y-6">
+        
+        <div class="bg-white rounded-3xl border border-slate-200 shadow-sm p-6 md:p-8 print:shadow-none print:border-none print:p-0" id="rph-printable-area">
+          
+          <!-- Header RPH -->
+          <div class="border-b border-slate-200 pb-4 mb-6 flex flex-wrap justify-between items-center gap-4">
+            <div>
+              <span class="bg-emerald-100 text-emerald-800 text-xs font-extrabold px-3 py-1 rounded-full uppercase tracking-wider">Draf RPH Terjana</span>
+              <h2 class="text-2xl font-bold text-slate-900 mt-2" id="rph-out-title">Rancangan Pengajaran Harian</h2>
+            </div>
+            <div class="text-right text-xs text-slate-500">
+              <p id="rph-out-meta">Tarikh: - | Masa: -</p>
+              <p id="rph-out-sub" class="font-bold text-slate-700 mt-1">Subjek: - | Kelas: -</p>
+            </div>
+          </div>
+
+          <!-- Borang Pengurusan Kandungan RPH (Auto-filled, Editable) -->
+          <div class="space-y-6 text-sm text-slate-800">
+            
+            <div>
+              <label class="block font-bold text-slate-700 mb-1">🎯 Objektif Pembelajaran</label>
+              <textarea id="rph-edit-objectives" rows="3" class="w-full border border-slate-200 rounded-xl p-3 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-emerald-500 outline-none leading-relaxed"></textarea>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">💡 EMK (Elemen Merentas Kurikulum)</label>
+                <input type="text" id="rph-edit-emk" class="w-full border border-slate-200 rounded-xl p-3 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-emerald-500 outline-none" />
+              </div>
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">📦 BBB (Bahan Bantu Belajar)</label>
+                <input type="text" id="rph-edit-bbb" class="w-full border border-slate-200 rounded-xl p-3 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-emerald-500 outline-none" />
+              </div>
+            </div>
+
+            <div>
+              <label class="block font-bold text-slate-700 mb-2">📝 Ringkasan Aktiviti Pengajaran</label>
+              
+              <div class="space-y-4">
+                <div>
+                  <span class="text-xs font-bold text-slate-500 uppercase tracking-wide">1. Set Induksi (5 Minit)</span>
+                  <textarea id="rph-edit-induksi" rows="2" class="w-full border border-slate-200 rounded-xl p-3 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-emerald-500 outline-none mt-1"></textarea>
+                </div>
+
+                <div>
+                  <span class="text-xs font-bold text-slate-500 uppercase tracking-wide">2. Aktiviti Utama</span>
+                  <textarea id="rph-edit-utama" rows="5" class="w-full border border-slate-200 rounded-xl p-3 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-emerald-500 outline-none mt-1"></textarea>
+                </div>
+
+                <div>
+                  <span class="text-xs font-bold text-slate-500 uppercase tracking-wide">3. Penutup (5 Minit)</span>
+                  <textarea id="rph-edit-penutup" rows="2" class="w-full border border-slate-200 rounded-xl p-3 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-emerald-500 outline-none mt-1"></textarea>
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <label class="block font-bold text-slate-700 mb-1">💬 Refleksi / Impak</label>
+              <textarea id="rph-edit-refleksi" rows="2" class="w-full border border-slate-200 rounded-xl p-3 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-emerald-500 outline-none"></textarea>
+            </div>
+
+          </div>
+
+        </div>
+
+        <!-- Tindakan RPH -->
+        <div class="flex flex-wrap gap-4 justify-end">
+          <button onclick="printRPH()" class="bg-slate-800 hover:bg-slate-900 text-white font-bold px-6 py-3 rounded-xl transition shadow flex items-center gap-2 cursor-pointer">
+            🖨️ Cetak / Simpan PDF
+          </button>
+          <button onclick="saveCurrentRPH()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-6 py-3 rounded-xl transition shadow flex items-center gap-2 cursor-pointer">
+            💾 Simpan RPH
+          </button>
+        </div>
+
+      </div>
+
+    </div>
+
+    <!-- ==================== 5. HALAMAN REKOD RPH ==================== -->
+    <div id="page-records" class="page-content hidden space-y-8">
+      <div class="bg-white rounded-3xl border border-slate-200 shadow-sm p-6 md:p-8">
+        <div class="flex flex-wrap items-center justify-between gap-4 mb-6 border-b border-slate-100 pb-4">
+          <div>
+            <h3 class="text-xl font-bold text-slate-900">Rekod RPH Tersimpan</h3>
+            <p class="text-sm text-slate-500">Senarai koleksi RPH yang telah anda jana dan simpan.</p>
+          </div>
+        </div>
+
+        <!-- Senarai Kad RPH -->
+        <div id="saved-rph-list" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          <!-- Kad RPH akan dipaparkan secara automatik di sini -->
+        </div>
+      </div>
+    </div>
+
+<!-- ==================== 6. HALAMAN CETAK RPH ==================== -->
+    <div id="page-cetak" class="page-content hidden space-y-8">
+      
+      <!-- Borang Carian Cetak Pukal -->
+      <div class="bg-white rounded-3xl border border-slate-200 shadow-sm p-6 md:p-8 no-print">
+        <div class="mb-6">
+          <h3 class="text-xl font-bold text-slate-900">🖨️ Cetak Pukal Dokumen RPH</h3>
+          <p class="text-sm text-slate-500 mt-1">
+            Pilih julat tarikh untuk mencari dan mencetak semua RPH secara serentak.
+          </p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
+          <div>
+            <label class="block text-sm font-semibold text-slate-700 mb-1">Tarikh Mula</label>
+            <input type="date" id="print-start-date" class="w-full border border-slate-200 rounded-xl p-3 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-blue-500 outline-none" required />
+          </div>
+          <div>
+            <label class="block text-sm font-semibold text-slate-700 mb-1">Tarikh Akhir</label>
+            <input type="date" id="print-end-date" class="w-full border border-slate-200 rounded-xl p-3 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-blue-500 outline-none" required />
+          </div>
+          <div>
+            <button type="button" onclick="filterAndPreviewRPH()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold px-4 py-3 rounded-xl transition shadow cursor-pointer flex items-center justify-center gap-2 text-sm md:text-base">
+              🔍 Cari & Papar
+            </button>
+          </div>
+          <div>
+            <!-- BUTANG AUTO-REFLEKSI -->
+            <button type="button" onclick="openAutoRefleksiModal()" class="w-full bg-amber-500 hover:bg-amber-600 text-white font-bold px-4 py-3 rounded-xl transition shadow cursor-pointer flex items-center justify-center gap-2 text-sm md:text-base">
+              ⚡ Auto-Isi Refleksi
+            </button>
+          </div>
+        </div>
+      </div> <!-- <<< 1. PEMBETULAN: Tag penutup borang carian ditambah di sini -->
+
+      <!-- Bar Tindakan Cetak (Muncul selepas carian) -->
+      <div id="print-action-bar" class="hidden flex flex-wrap items-center justify-between gap-4 bg-slate-900 text-white rounded-2xl p-4 shadow-md no-print">
+        <p id="print-count-text" class="text-sm font-medium">Dijumpai 0 rekod RPH untuk dicetak.</p>
+        
+        <button onclick="cetakDokumenRPH()" class="bg-emerald-500 hover:bg-emerald-600 text-white font-bold px-6 py-2.5 rounded-xl transition shadow cursor-pointer flex items-center gap-2">
+          🖨️ Cetak Semua RPH (PDF)
+        </button>
+      </div>
+
+      <!-- Kawasan Hasil Paparan RPH yang Ditapis -->
+      <div id="printable-rph-list" class="space-y-6">
+        <!-- RPH akan dijana secara dinamik di sini -->
+      </div>
+
+    </div> <!-- <<< 2. PEMBETULAN: Tag penutup #page-cetak diasingkan di sini -->
+
+    <!-- ==================== 7. HALAMAN TETAPAN ==================== -->
+    <div id="page-settings" class="page-content hidden space-y-8">
+      <div class="bg-white rounded-3xl border border-slate-200 shadow-sm p-6 md:p-8 max-w-2xl">
+        <h3 class="text-xl font-bold text-slate-900 mb-2">Tetapan AI Gemini</h3>
+        <p class="text-sm text-slate-500 mb-6">Masukkan API Key percuma daripada Google AI Studio untuk membolehkan enjin AI menjana RPH secara automatik.</p>
+
+        <form id="form-settings" class="space-y-4">
+          <div>
+            <label class="block text-sm font-semibold text-slate-700 mb-1">Gemini API Key</label>
+            <input type="password" id="setting-api-key" placeholder="AIzaSy..." class="w-full border border-slate-200 rounded-xl p-3 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-blue-500 outline-none font-mono text-sm" required />
+            <p class="text-xs text-slate-400 mt-1">
+              Belum ada API Key? Dapatkan secara percuma di <a href="https://aistudio.google.com/app/apikey" target="_blank" class="text-blue-600 underline hover:text-blue-800">Google AI Studio</a>.
+            </p>
+          </div>
+
+          <div class="text-right">
+            <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white font-bold px-6 py-3 rounded-xl transition shadow cursor-pointer">
+              💾 Simpan API Key
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+    </div>
+
+  </div>
+
+<!-- Overlay (Untuk Menu Mobile) -->
+  <div id="overlay" class="fixed inset-0 bg-black/40 z-40 hidden md:hidden"></div>
+
+<!-- ==================== MODAL AUTO-ISI REFLEKSI ==================== -->
+<div id="modal-auto-refleksi" class="fixed inset-0 z-50 hidden flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 no-print">
+  
+  <!-- KELAS DITUKAR: max-w-md -> max-w-xl -->
+  <div class="bg-white rounded-3xl max-w-xl w-full p-6 md:p-8 shadow-2xl border border-slate-100 space-y-6">
+    
+    <!-- Tajuk Modal -->
+    <div class="flex justify-between items-center border-b border-slate-100 pb-4">
+      <div>
+        <h3 class="text-lg font-bold text-slate-900">⚡ Auto-Isi Refleksi Pukal</h3>
+        <p class="text-xs text-slate-500 mt-0.5">Tetapkan bilangan murid mengikut kelas.</p>
+      </div>
+      <button type="button" onclick="closeAutoRefleksiModal()" class="text-slate-400 hover:text-slate-600 text-xl font-bold cursor-pointer">&times;</button>
+    </div>
+
+    <!-- Senarai Input Bilangan Murid Mengikut Kelas (Dijana secara dinamik oleh JS) -->
+    <div id="class-student-inputs" class="space-y-3 max-h-60 overflow-y-auto pr-1">
+      <!-- Input kelas akan dimasukkan di sini oleh JS -->
+    </div>
+
+    <div class="bg-amber-50 rounded-2xl p-3 border border-amber-200 text-xs text-amber-800">
+      💡 <strong>Nota:</strong> Refleksi akan dijana secara automatik dengan julat murid yang capai objektif antara <strong>75% hingga 100%</strong> secara rawak munasabah.
+    </div>
+
+    <!-- 👇 Butang Tindakan DIMASUKKAN KE DALAM SINI 👇 -->
+    <div class="flex justify-end gap-3 pt-2">
+      <button type="button" onclick="closeAutoRefleksiModal()" class="px-5 py-2.5 rounded-xl border border-slate-200 text-slate-600 font-semibold text-sm hover:bg-slate-50 transition cursor-pointer">
+        Batal
+      </button>
+      <button type="button" onclick="applyAutoReflections()" class="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-sm shadow transition cursor-pointer">
+        ⚡ Jana & Simpan Refleksi
+      </button>
+    </div>
+    <!-- 👆 TAMAT BUTANG 👆 -->
+
+  </div>
+</div>
+
+  <!-- App JS (Diletakkan di penghujung sekali sebelum </body>) -->
+  <script src="app.js"></script>
+
+</body>
+</html>

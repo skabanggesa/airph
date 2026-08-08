@@ -566,30 +566,107 @@ function populateGeneratorDropdowns() {
     }
 }
 
-/* =========================
-   MODULE v0.5: GEMINI AI INTEGRATION
+/* =========================================================
+   MODULE v0.5: GEMINI AI INTEGRATION (MULTI API KEY SUPPORT)
 ========================= */
 
+// 1. Inisialisasi Halaman Tetapan API Key
 function initializeSettings() {
-    const form = document.getElementById('form-settings');
-    const apiKeyInput = document.getElementById('setting-api-key');
+    loadApiKeysUI();
+}
 
-    // Muat turun API Key tersimpan jika ada
+// 2. Muat Paparan Senarai API Key pada Halaman Tetapan
+function loadApiKeysUI() {
+    const textarea = document.getElementById('setting-api-keys');
+    if (!textarea) return;
+
     const appData = getAppData();
-    if (apiKeyInput && appData.apiKey) {
-        apiKeyInput.value = appData.apiKey;
+    
+    // Migration: Sokong data simpanan lama (apiKey tunggal) atau data baharu (array apiKeys)
+    let keys = appData.apiKeys || [];
+    if (keys.length === 0 && appData.apiKey) {
+        keys = [appData.apiKey];
+        appData.apiKeys = keys;
+        saveAppData(appData);
     }
 
-    if (form) {
-        form.addEventListener('submit', (e) => {
-            e.preventDefault();
-            const key = document.getElementById('setting-api-key')?.value.trim();
-            const currentData = getAppData();
-            currentData.apiKey = key;
-            saveAppData(currentData);
-            showNotification("API Key berjaya disimpan!");
-        });
+    textarea.value = keys.join('\n');
+    updateApiKeyUICount();
+}
+
+// 3. Simpan Senarai API Key (Dipanggil dari HTML / Form Submit)
+function saveApiKeys() {
+    const textarea = document.getElementById('setting-api-keys');
+    if (!textarea) return;
+
+    // Bariskan input, buang ruang kosong dan ambil key berpanjang > 0
+    const keys = textarea.value
+        .split('\n')
+        .map(k => k.trim())
+        .filter(k => k.length > 0);
+
+    if (keys.length === 0) {
+        if (typeof showNotification === 'function') {
+            showNotification("Sila masukkan sekurang-kurangnya 1 API Key!", "error");
+        } else {
+            alert("Sila masukkan sekurang-kurangnya 1 API Key!");
+        }
+        return;
     }
+
+    const appData = getAppData();
+    appData.apiKeys = keys;
+    appData.activeKeyIndex = 0; // Reset penunjuk ke Key pertama
+    saveAppData(appData);
+
+    updateApiKeyUICount();
+    if (typeof showNotification === 'function') {
+        showNotification(`🎉 ${keys.length} API Key berjaya disimpan!`);
+    } else {
+        alert(`${keys.length} API Key berjaya disimpan!`);
+    }
+}
+
+// 4. Kemaskini Lencana Bilangan Key
+function updateApiKeyUICount() {
+    const countBadge = document.getElementById('api-key-count');
+    if (!countBadge) return;
+    
+    const appData = getAppData();
+    const keys = appData.apiKeys || (appData.apiKey ? [appData.apiKey] : []);
+    countBadge.innerText = `${keys.length} API Key Disimpan`;
+}
+
+// 5. Dapatkan API Key Semasa yang Aktif
+function getActiveApiKey() {
+    const appData = getAppData();
+    const keys = appData.apiKeys || (appData.apiKey ? [appData.apiKey] : []);
+
+    if (keys.length === 0) return null;
+
+    let currentIndex = appData.activeKeyIndex || 0;
+    if (currentIndex >= keys.length) currentIndex = 0;
+
+    return keys[currentIndex];
+}
+
+// 6. Tukar ke API Key Seterusnya Secara Automatika (Jika Had Rate-Limit 429 Dicapai)
+function rotateToNextApiKey() {
+    const appData = getAppData();
+    const keys = appData.apiKeys || (appData.apiKey ? [appData.apiKey] : []);
+
+    if (keys.length <= 1) return getActiveApiKey();
+
+    let nextIndex = (appData.activeKeyIndex || 0) + 1;
+    if (nextIndex >= keys.length) {
+        nextIndex = 0; // Pusing semula ke Key pertama
+    }
+
+    appData.activeKeyIndex = nextIndex;
+    saveAppData(appData);
+
+    console.warn(`🔄 Had kuota dicapai. API Key ditukar secara automatik ke Key #${nextIndex + 1}`);
+    return keys[nextIndex];
 }
 
 async function handleGenerateRPH(e) {

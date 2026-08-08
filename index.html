@@ -563,27 +563,50 @@
 
     </div> <!-- <<< 2. PEMBETULAN: Tag penutup #page-cetak diasingkan di sini -->
 
-    <!-- ==================== 7. HALAMAN TETAPAN ==================== -->
+<!-- ==================== 7. HALAMAN TETAPAN ==================== -->
     <div id="page-settings" class="page-content hidden space-y-8">
       <div class="bg-white rounded-3xl border border-slate-200 shadow-sm p-6 md:p-8 max-w-2xl">
-        <h3 class="text-xl font-bold text-slate-900 mb-2">Tetapan AI Gemini</h3>
-        <p class="text-sm text-slate-500 mb-6">Masukkan API Key percuma daripada Google AI Studio untuk membolehkan enjin AI menjana RPH secara automatik.</p>
-
-        <form id="form-settings" class="space-y-4">
+        
+        <!-- Header Tetapan -->
+        <div class="flex items-center gap-3 mb-3">
+          <div class="w-10 h-10 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center font-bold text-lg">
+            🔑
+          </div>
           <div>
-            <label class="block text-sm font-semibold text-slate-700 mb-1">Gemini API Key</label>
-            <input type="password" id="setting-api-key" placeholder="AIzaSy..." class="w-full border border-slate-200 rounded-xl p-3 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-blue-500 outline-none font-mono text-sm" required />
-            <p class="text-xs text-slate-400 mt-1">
-              Belum ada API Key? Dapatkan secara percuma di <a href="https://aistudio.google.com/app/apikey" target="_blank" class="text-blue-600 underline hover:text-blue-800">Google AI Studio</a>.
+            <h3 class="text-xl font-bold text-slate-900">Tetapan AI Gemini (Multi API Key)</h3>
+            <p class="text-xs text-slate-500">Gunakan satu atau beberapa API Key untuk kelancaran Penjanaan RPH Pukal</p>
+          </div>
+        </div>
+
+        <p class="text-sm text-slate-600 leading-relaxed mb-6">
+          Masukkan API Key daripada Google AI Studio di bawah. Untuk Penjanaan Pukal (julat tarikh), anda disyorkan memasukkan <strong>beberapa API Key (satu key setiap baris)</strong>. Sistem akan menukar API Key secara automatik apabila had kuota 15 RPM dicapai.
+        </p>
+
+        <!-- Borang API Key (Textarea menggantikan Input biasa) -->
+        <form id="form-settings" onsubmit="event.preventDefault(); saveApiKeys();" class="space-y-4">
+          <div>
+            <label class="block text-sm font-semibold text-slate-700 mb-2">Senarai Gemini API Key (Satu Per Baris)</label>
+            <textarea id="setting-api-keys" rows="5" 
+              placeholder="AIzaSy... (Key 1)&#10;AIzaSy... (Key 2)&#10;AIzaSy... (Key 3)" 
+              class="w-full border border-slate-200 rounded-2xl p-4 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-blue-500 font-mono text-xs md:text-sm outline-none transition" required></textarea>
+            <p class="text-xs text-slate-400 mt-2">
+              Belum ada API Key? Dapatkan secara percuma di 
+              <a href="https://aistudio.google.com/app/apikey" target="_blank" class="text-blue-600 underline hover:text-blue-800 font-semibold">
+                Google AI Studio
+              </a>.
             </p>
           </div>
 
-          <div class="text-right">
-            <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white font-bold px-6 py-3 rounded-xl transition shadow cursor-pointer">
-              💾 Simpan API Key
+          <div class="flex items-center justify-between pt-2">
+            <span id="api-key-count" class="text-xs font-semibold text-blue-600 bg-blue-50 px-3 py-1.5 rounded-xl border border-blue-100">
+              0 API Key Disimpan
+            </span>
+            <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white font-bold px-6 py-2.5 rounded-xl transition shadow cursor-pointer text-sm">
+              💾 Simpan Tetapan Key
             </button>
           </div>
         </form>
+
       </div>
     </div>
 

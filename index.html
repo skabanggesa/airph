@@ -365,57 +365,100 @@
 
     </div>
 
-    <!-- ==================== 4. HALAMAN JANA RPH ==================== -->
+<!-- ==================== 4. HALAMAN JANA RPH ==================== -->
     <div id="page-generator" class="page-content hidden space-y-8">
       
-      <!-- Borang Tetapan Penjanaan RPH -->
-      <div class="bg-white rounded-3xl border border-slate-200 shadow-sm p-6 md:p-8">
-        <h3 class="text-xl font-bold text-slate-900 mb-2">Pilih Parameter RPH</h3>
-        <p class="text-sm text-slate-500 mb-6">Pilih kelas dari jadual waktu dan buku teks. Sistem akan menjana draf RPH secara automatik.</p>
+      <!-- Borang Parameter Penjanaan RPH Pukal -->
+      <div class="bg-white rounded-3xl border border-slate-200 shadow-sm p-6 md:p-8 space-y-6">
+        <div>
+          <h3 class="text-xl font-bold text-slate-900 mb-1">Pilih Parameter RPH (Penjanaan Pukal)</h3>
+          <p class="text-sm text-slate-500">
+            Masukkan julat tarikh. Sistem akan menyemak jadual waktu anda dan menjana draf RPH secara automatik bagi setiap kelas yang terlibat.
+          </p>
+        </div>
 
-        <form id="form-generate-rph" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          <div>
-            <label class="block text-sm font-semibold text-slate-700 mb-1">Tarikh</label>
-            <input type="date" id="gen-date" class="w-full border border-slate-200 rounded-xl p-3 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-blue-500 outline-none" required />
+        <form id="form-generate-rph" onsubmit="event.preventDefault(); handleGenerateBulkRPH();" class="space-y-4">
+          
+          <!-- Baris 1: Julat Tarikh (Mula & Akhir) -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-sm font-semibold text-slate-700 mb-1">Tarikh Mula</label>
+              <input type="date" id="gen-start-date" class="w-full border border-slate-200 rounded-xl p-3 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-blue-500 outline-none transition text-sm" required />
+            </div>
+
+            <div>
+              <label class="block text-sm font-semibold text-slate-700 mb-1">Tarikh Akhir</label>
+              <input type="date" id="gen-end-date" class="w-full border border-slate-200 rounded-xl p-3 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-blue-500 outline-none transition text-sm" required />
+            </div>
           </div>
 
-          <div>
-            <label class="block text-sm font-semibold text-slate-700 mb-1">Pilih Sesi Kelas (Dari Jadual)</label>
-            <select id="gen-timetable-id" class="w-full border border-slate-200 rounded-xl p-3 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-blue-500 outline-none" required>
-              <option value="">-- Sila Pilih Kelas --</option>
-            </select>
+          <!-- Baris 2: Buku Teks & Aras Murid -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-sm font-semibold text-slate-700 mb-1">Buku Teks Rujukan</label>
+              <select id="gen-textbook-id" class="w-full border border-slate-200 rounded-xl p-3 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-blue-500 outline-none transition text-sm" required>
+                <option value="">-- Sila Pilih Buku Teks --</option>
+                <!-- Pilihan buku teks akan diisi oleh JS -->
+              </select>
+            </div>
+
+            <div>
+              <label class="block text-sm font-semibold text-slate-700 mb-1">Aras Murid</label>
+              <select id="gen-level" class="w-full border border-slate-200 rounded-xl p-3 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-blue-500 outline-none transition text-sm">
+                <option value="Sederhana / Pelbagai">Sederhana / Pelbagai (Campuran)</option>
+                <option value="Cemerlang / Tinggi">Cemerlang / Tinggi</option>
+                <option value="Pemulihan / Galakan">Pemulihan / Galakan</option>
+              </select>
+            </div>
           </div>
 
+          <!-- Baris 3: Bab / Tajuk / Muka Surat -->
           <div>
-            <label class="block text-sm font-semibold text-slate-700 mb-1">Buku Teks Rujukan</label>
-            <select id="gen-textbook-id" class="w-full border border-slate-200 rounded-xl p-3 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-blue-500 outline-none" required>
-              <option value="">-- Sila Pilih Buku Teks --</option>
-            </select>
-          </div>
-
-          <div class="md:col-span-2">
             <label class="block text-sm font-semibold text-slate-700 mb-1">Bab / Tajuk / Muka Surat</label>
-            <input type="text" id="gen-topic" placeholder="Contoh: Bab 2: Ekosistem (Muka Surat 40-45)" class="w-full border border-slate-200 rounded-xl p-3 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-blue-500 outline-none" required />
+            <input type="text" id="gen-topic" placeholder="Contoh: Bab 2: Ekosistem (Muka Surat 40-45)" class="w-full border border-slate-200 rounded-xl p-3 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-blue-500 outline-none transition text-sm" required />
           </div>
 
-          <div>
-            <label class="block text-sm font-semibold text-slate-700 mb-1">Aras Murid</label>
-            <select id="gen-level" class="w-full border border-slate-200 rounded-xl p-3 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-blue-500 outline-none">
-              <option value="Sederhana / Pelbagai">Sederhana / Pelbagai</option>
-              <option value="Cemerlang">Cemerlang / Tinggi</option>
-              <option value="Pemulihan">Pemulihan / Lemah</option>
-            </select>
+          <!-- Info Lencana Jadual Waktu Automatikal -->
+          <div class="p-4 rounded-2xl bg-blue-50 border border-blue-100 flex items-start gap-3">
+            <span class="text-blue-600 text-lg">💡</span>
+            <p class="text-xs text-blue-800 leading-relaxed">
+              <strong>Pengesanan Otomatik:</strong> Sistem akan mengimbas <em>Jadual Waktu</em> anda bagi setiap hari dalam julat tarikh ini (Isnin–Jumaat). Setiap sesi kelas yang dijumpai akan dijana draf RPH berasingan secara automatik.
+            </p>
           </div>
 
-          <div class="md:col-span-2 lg:col-span-3 text-right mt-2">
-            <button type="submit" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-6 py-3 rounded-xl transition shadow flex items-center justify-center gap-2 ml-auto cursor-pointer">
-              <span>✨</span> Jana Draf RPH Automatik
+          <!-- Butang Mula Jana -->
+          <div class="text-right pt-2">
+            <button type="submit" id="btn-generate-bulk" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-8 py-3.5 rounded-xl transition shadow cursor-pointer text-sm flex items-center justify-center gap-2 ml-auto">
+              <span>✨ Jana Draf RPH Automatik (Pukal)</span>
             </button>
           </div>
-        </form>
-      </div>
 
-      <!-- Paparan Hasil RPH (Boleh Semak & Edit Direct) -->
+        </form>
+
+        <!-- ==================== KONTENA STATUS KEMAJUAN (PROGRESS UI) ==================== -->
+        <div id="rph-progress-container" class="hidden border-t border-slate-200 pt-6 space-y-3">
+          <div class="flex items-center justify-between text-sm">
+            <span id="rph-progress-status" class="font-bold text-slate-800 animate-pulse">
+              ⏳ AI sedang menyediakan draf RPH...
+            </span>
+            <span id="rph-progress-count" class="font-bold text-emerald-600 bg-emerald-50 px-3 py-1 rounded-full text-xs border border-emerald-200">
+              0 / 0 Selesai
+            </span>
+          </div>
+
+          <!-- Bar Status (Progress Bar) -->
+          <div class="w-full bg-slate-100 rounded-full h-3 overflow-hidden border border-slate-200">
+            <div id="rph-progress-bar" class="bg-emerald-500 h-3 rounded-full transition-all duration-300 w-0"></div>
+          </div>
+          
+          <p id="rph-progress-detail" class="text-xs text-slate-500 italic">
+            Sila tunggu sebentar, jangan tutup atau muat semula halaman ini.
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Paparan Hasil RPH (Boleh Semak & Edit Direct) -->
       <div id="rph-result-container" class="hidden space-y-6">
         
         <div class="bg-white rounded-3xl border border-slate-200 shadow-sm p-6 md:p-8 print:shadow-none print:border-none print:p-0" id="rph-printable-area">

@@ -368,18 +368,19 @@
 <!-- ==================== 4. HALAMAN JANA RPH ==================== -->
     <div id="page-generator" class="page-content hidden space-y-8">
       
-      <!-- Borang Parameter Penjanaan RPH Pukal -->
+      <!-- Card Utama Penjanaan RPH -->
       <div class="bg-white rounded-3xl border border-slate-200 shadow-sm p-6 md:p-8 space-y-6">
+        
+        <!-- Tajuk Halaman -->
         <div>
           <h3 class="text-xl font-bold text-slate-900 mb-1">Pilih Parameter RPH (Penjanaan Pukal)</h3>
           <p class="text-sm text-slate-500">
-            Masukkan julat tarikh. Sistem akan menyemak jadual waktu anda dan menjana draf RPH secara automatik bagi setiap kelas yang terlibat.
+            Langkah 1: Pilih julat tarikh untuk menyemak jadual mengajar anda.
           </p>
         </div>
 
-        <form id="form-generate-rph" onsubmit="event.preventDefault(); handleGenerateBulkRPH();" class="space-y-4">
-          
-          <!-- Baris 1: Julat Tarikh (Mula & Akhir) -->
+        <!-- ==================== LANGKAH 1: JULAT TARIKH ==================== -->
+        <form id="form-step1-date" onsubmit="event.preventDefault(); handleCheckSchedule();" class="space-y-4">
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
               <label class="block text-sm font-semibold text-slate-700 mb-1">Tarikh Mula</label>
@@ -392,50 +393,41 @@
             </div>
           </div>
 
-          <!-- Baris 2: Buku Teks & Aras Murid -->
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <label class="block text-sm font-semibold text-slate-700 mb-1">Buku Teks Rujukan</label>
-              <select id="gen-textbook-id" class="w-full border border-slate-200 rounded-xl p-3 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-blue-500 outline-none transition text-sm" required>
-                <option value="">-- Sila Pilih Buku Teks --</option>
-                <!-- Pilihan buku teks akan diisi oleh JS -->
-              </select>
-            </div>
-
-            <div>
-              <label class="block text-sm font-semibold text-slate-700 mb-1">Aras Murid</label>
-              <select id="gen-level" class="w-full border border-slate-200 rounded-xl p-3 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-blue-500 outline-none transition text-sm">
-                <option value="Sederhana / Pelbagai">Sederhana / Pelbagai (Campuran)</option>
-                <option value="Cemerlang / Tinggi">Cemerlang / Tinggi</option>
-                <option value="Pemulihan / Galakan">Pemulihan / Galakan</option>
-              </select>
-            </div>
-          </div>
-
-          <!-- Baris 3: Bab / Tajuk / Muka Surat -->
-          <div>
-            <label class="block text-sm font-semibold text-slate-700 mb-1">Bab / Tajuk / Muka Surat</label>
-            <input type="text" id="gen-topic" placeholder="Contoh: Bab 2: Ekosistem (Muka Surat 40-45)" class="w-full border border-slate-200 rounded-xl p-3 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-blue-500 outline-none transition text-sm" required />
-          </div>
-
-          <!-- Info Lencana Jadual Waktu Automatikal -->
-          <div class="p-4 rounded-2xl bg-blue-50 border border-blue-100 flex items-start gap-3">
-            <span class="text-blue-600 text-lg">💡</span>
-            <p class="text-xs text-blue-800 leading-relaxed">
-              <strong>Pengesanan Otomatik:</strong> Sistem akan mengimbas <em>Jadual Waktu</em> anda bagi setiap hari dalam julat tarikh ini (Isnin–Jumaat). Setiap sesi kelas yang dijumpai akan dijana draf RPH berasingan secara automatik.
-            </p>
-          </div>
-
-          <!-- Butang Mula Jana -->
           <div class="text-right pt-2">
-            <button type="submit" id="btn-generate-bulk" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-8 py-3.5 rounded-xl transition shadow cursor-pointer text-sm flex items-center justify-center gap-2 ml-auto">
-              <span>✨ Jana Draf RPH Automatik (Pukal)</span>
+            <button type="submit" id="btn-check-schedule" class="bg-blue-600 hover:bg-blue-700 text-white font-bold px-6 py-3 rounded-xl transition shadow cursor-pointer text-sm inline-flex items-center gap-2">
+              <span>🔍</span> Semak & Cari Sesi Kelas
+            </button>
+          </div>
+        </form>
+
+        <!-- ==================== LANGKAH 2: SENARAI SESI KELAS DINAMIK (TERSEMBUNYI DULU) ==================== -->
+        <div id="step2-container" class="hidden border-t border-slate-200 pt-6 space-y-6">
+          
+          <div class="flex items-center justify-between">
+            <div>
+              <h4 class="text-lg font-bold text-slate-900">Langkah 2: Tetapkan Buku Teks & Tajuk Mengajar</h4>
+              <p class="text-xs text-slate-500 mt-0.5">Sila isi rujukan buku teks dan tajuk bab bagi setiap sesi kelas di bawah.</p>
+            </div>
+            <span id="detected-count-badge" class="px-3 py-1 bg-blue-50 text-blue-700 font-bold text-xs rounded-full border border-blue-100">
+              0 Sesi Ditemui
+            </span>
+          </div>
+
+          <!-- Kontena Kad Sesi (Akan Diisi Oleh JavaScript) -->
+          <div id="detected-sessions-list" class="space-y-4">
+            <!-- Kad-kad sesi kelas akan dijana secara automatik di sini -->
+          </div>
+
+          <!-- Butang Penjanaan Akhir -->
+          <div class="pt-4 flex justify-end">
+            <button type="button" onclick="handleGenerateBulkRPH()" id="btn-generate-bulk" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-8 py-3.5 rounded-xl transition shadow cursor-pointer text-sm flex items-center gap-2">
+              <span>✨</span> Jana Kesemua Draf RPH Automatik
             </button>
           </div>
 
-        </form>
+        </div>
 
-        <!-- ==================== KONTENA STATUS KEMAJUAN (PROGRESS UI) ==================== -->
+        <!-- ==================== STATUS KEMAJUAN (PROGRESS BAR UI) ==================== -->
         <div id="rph-progress-container" class="hidden border-t border-slate-200 pt-6 space-y-3">
           <div class="flex items-center justify-between text-sm">
             <span id="rph-progress-status" class="font-bold text-slate-800 animate-pulse">
@@ -446,7 +438,7 @@
             </span>
           </div>
 
-          <!-- Bar Status (Progress Bar) -->
+          <!-- Progress Bar -->
           <div class="w-full bg-slate-100 rounded-full h-3 overflow-hidden border border-slate-200">
             <div id="rph-progress-bar" class="bg-emerald-500 h-3 rounded-full transition-all duration-300 w-0"></div>
           </div>
@@ -457,7 +449,7 @@
         </div>
       </div>
     </div>
-
+    
     <!-- Paparan Hasil RPH (Boleh Semak & Edit Direct) -->
       <div id="rph-result-container" class="hidden space-y-6">
         

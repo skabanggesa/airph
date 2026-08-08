@@ -1,13 +1,15 @@
 /* ==========================================================
    AI RPH GENERATOR
    app.js
-   Version: 0.2
+   Version: 0.3 (Bulk Generation & Multi-Subject Integrated)
 
    Fungsi:
    - Kawalan aplikasi utama & navigasi
    - Kawalan menu mobile
    - Local Storage & Notifikasi Toast
-   - Modul Jadual Waktu
+   - Modul Jadual Waktu & Buku Teks
+   - Modul Penjanaan RPH Pukal (2-Langkah) & API Gemini
+   - Modul Rekod, Cetak Pukal & Auto-Refleksi
 ========================================================== */
 
 
@@ -16,7 +18,7 @@
 ========================= */
 
 document.addEventListener("DOMContentLoaded", () => {
-    console.log("AI RPH Generator v0.2 started");
+    console.log("AI RPH Generator v0.3 started");
 
     initializeNavigation();
     initializeMobileMenu();
@@ -98,15 +100,14 @@ function changePage(page) {
     const title = document.querySelector("header h2");
     const subtitle = document.querySelector("header p");
 
-    // Pastikan kata kunci di sini menggunakan 'cetak'
     const pages = {
-        dashboard: { title: "Dashboard", subtitle: "AI RPH Generator v0.1" },
+        dashboard: { title: "Dashboard", subtitle: "AI RPH Generator" },
         timetable: { title: "Jadual Waktu", subtitle: "Urus jadual pengajaran anda" },
         textbook: { title: "Buku Teks", subtitle: "Muat naik dan analisis buku teks" },
-        generator: { title: "Jana RPH", subtitle: "Hasilkan rancangan pengajaran harian" },
+        generator: { title: "Jana RPH", subtitle: "Hasilkan rancangan pengajaran harian secara pukal" },
         records: { title: "Rekod RPH", subtitle: "Senarai koleksi RPH yang telah anda jana dan simpan" },
-        cetak: { title: "Cetak RPH", subtitle: "Pratonton dan cetak dokumen RPH" }, // <-- Guna 'cetak' di sini
-        settings: { title: "Tetapan", subtitle: "Konfigurasi aplikasi" }
+        cetak: { title: "Cetak RPH", subtitle: "Pratonton dan cetak dokumen RPH" },
+        settings: { title: "Tetapan", subtitle: "Konfigurasi aplikasi & API Key" }
     };
 
     // 1. Kemaskini Tajuk & Sub-tajuk Header
@@ -129,8 +130,6 @@ function changePage(page) {
     // 4. Muat semula data mengikut halaman
     if (page === 'dashboard' && typeof updateDashboardStats === 'function') {
         updateDashboardStats();
-    } else if (page === 'generator' && typeof populateGeneratorDropdowns === 'function') {
-        populateGeneratorDropdowns();
     } else if (page === 'records' && typeof renderSavedRPHs === 'function') {
         renderSavedRPHs();
     }
@@ -144,9 +143,11 @@ function changePage(page) {
 function initializeStorage() {
     if (!localStorage.getItem("aiRPH")) {
         const defaultData = {
-            version: "0.2",
+            version: "0.3",
             timetable: [],
             textbooks: [],
+            savedRPHs: [],
+            apiKeys: [],
             settings: {}
         };
 
@@ -156,7 +157,7 @@ function initializeStorage() {
 }
 
 function getAppData() {
-    return JSON.parse(localStorage.getItem("aiRPH")) || { timetable: [], textbooks: [], settings: {} };
+    return JSON.parse(localStorage.getItem("aiRPH")) || { timetable: [], textbooks: [], savedRPHs: [], apiKeys: [], settings: {} };
 }
 
 function saveAppData(data) {
@@ -183,7 +184,7 @@ function showNotification(message) {
 
 
 /* =========================
-   MODULE v0.2: TIMETABLE
+   MODULE: TIMETABLE
 ========================= */
 
 function initializeTimetable() {
@@ -213,12 +214,13 @@ function handleTimetableSubmit(e) {
     };
 
     const appData = getAppData();
+    if (!appData.timetable) appData.timetable = [];
     appData.timetable.push(newEntry);
     saveAppData(appData);
 
     e.target.reset();
     renderTimetable();
-    updateDashboardStats(); // <--- TAMBAH BARIS INI
+    updateDashboardStats();
     showNotification("Jadual berjaya ditambah!");
 }
 
@@ -231,7 +233,6 @@ function renderTimetable() {
 
     container.innerHTML = '';
 
-    // Jika tiada jadual waktu
     if (timetableData.length === 0) {
         container.innerHTML = `
             <div class="col-span-full text-center py-10 bg-slate-50 rounded-2xl border border-dashed border-slate-200">
@@ -242,20 +243,15 @@ function renderTimetable() {
         return;
     }
 
-    // 1. Urutan hari standard
     const dayOrder = ['Isnin', 'Selasa', 'Rabu', 'Khamis', 'Jumaat', 'Sabtu', 'Ahad'];
 
-    // 2. Kelompokkan data mengikut hari
     const groupedData = {};
     timetableData.forEach(item => {
         const hari = item.hari || 'Lain-lain';
-        if (!groupedData[hari]) {
-            groupedData[hari] = [];
-        }
+        if (!groupedData[hari]) groupedData[hari] = [];
         groupedData[hari].push(item);
     });
 
-    // 3. Isih hari mengikut urutan yang betul
     const sortedDays = Object.keys(groupedData).sort((a, b) => {
         let indexA = dayOrder.indexOf(a);
         let indexB = dayOrder.indexOf(b);
@@ -264,7 +260,6 @@ function renderTimetable() {
         return indexA - indexB;
     });
 
-    // 4. Paparkan setiap hari pada BARIS BAHARU
     sortedDays.forEach(hari => {
         const items = groupedData[hari];
 
@@ -272,7 +267,6 @@ function renderTimetable() {
         daySection.className = "col-span-full space-y-3 mb-6";
 
         daySection.innerHTML = `
-            <!-- Tajuk Hari (Baris Baharu) -->
             <div class="flex items-center gap-2 border-b border-slate-200 pb-2">
                 <span class="w-3 h-3 rounded-full bg-blue-600"></span>
                 <h4 class="font-bold text-slate-800 text-sm md:text-base uppercase tracking-wider">
@@ -283,12 +277,9 @@ function renderTimetable() {
                 </span>
             </div>
 
-            <!-- Grid Kad untuk Hari Ini -->
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                 ${items.map(item => `
                     <div class="bg-slate-50 rounded-2xl p-4 border border-slate-200 shadow-sm hover:shadow-md transition-all flex flex-col justify-between space-y-3 relative group">
-                        
-                        <!-- Bahagian Atas: Kelas & Butang Padam -->
                         <div class="flex items-center justify-between">
                             <span class="px-3 py-1 rounded-full bg-amber-100 text-amber-800 font-bold text-xs border border-amber-200">
                                 🏫 ${item.kelas || '-'}
@@ -302,14 +293,12 @@ function renderTimetable() {
                             </button>
                         </div>
 
-                        <!-- Bahagian Tengah: Subjek & Masa -->
                         <div class="space-y-1">
                             <h5 class="font-bold text-slate-900 text-base truncate">📚 ${item.subjek || '-'}</h5>
                             <p class="text-xs text-slate-500 font-medium flex items-center gap-1">
                                 <span>⏰</span> ${item.masaMula} - ${item.masaTamat}
                             </p>
                         </div>
-
                     </div>
                 `).join('')}
             </div>
@@ -331,8 +320,9 @@ function deleteTimetable(id) {
     showNotification("Jadual dipadam.");
 }
 
+
 /* =========================
-   MODULE v0.3: TEXTBOOK
+   MODULE: TEXTBOOK
 ========================= */
 
 function initializeTextbook() {
@@ -368,7 +358,6 @@ function handleTextbookSubmit(e) {
         return;
     }
 
-    // Tukar saiz fail kepada format KB / MB
     const fileSizeMB = (file.size / (1024 * 1024)).toFixed(2);
     const formattedSize = fileSizeMB < 1 
         ? `${(file.size / 1024).toFixed(0)} KB` 
@@ -388,9 +377,8 @@ function handleTextbookSubmit(e) {
     appData.textbooks.push(newBook);
     saveAppData(appData);
 
-    // Reset borang
     e.target.reset();
-    document.getElementById('file-label').innerText = 'Klik atau seret fail PDF / Imej ke sini';
+    if (fileLabel) fileLabel.innerText = 'Klik atau seret fail PDF / Imej ke sini';
     
     renderTextbooks();
     updateDashboardStats();
@@ -457,6 +445,7 @@ function deleteTextbook(id) {
     showNotification("Buku teks dipadam.");
 }
 
+
 /* =========================
    DASHBOARD STATS UPDATE
 ========================= */
@@ -464,7 +453,7 @@ function deleteTextbook(id) {
 function updateDashboardStats() {
     const appData = typeof getAppData === 'function' ? getAppData() : {};
 
-    // 1. Kemas kini Statistik Jadual Waktu
+    // 1. Statistik Jadual Waktu
     const ttCount = appData.timetable ? appData.timetable.length : 0;
     const ttCountEl = document.getElementById('stat-timetable-count');
     const ttBadgeEl = document.getElementById('stat-timetable-badge');
@@ -481,7 +470,7 @@ function updateDashboardStats() {
         }
     }
 
-    // 2. Kemas kini Statistik Buku Teks
+    // 2. Statistik Buku Teks
     const tbCount = appData.textbooks ? appData.textbooks.length : 0;
     const tbCountEl = document.getElementById('stat-textbook-count');
     const tbBadgeEl = document.getElementById('stat-textbook-badge');
@@ -498,7 +487,7 @@ function updateDashboardStats() {
         }
     }
 
-    // 3. Kemas kini Statistik Rekod RPH (Membaca appData.savedRPHs)
+    // 3. Statistik Rekod RPH
     const rphList = appData.savedRPHs || [];
     const rphCount = rphList.length;
     const rphCountEl = document.getElementById('stat-records-count');
@@ -517,72 +506,20 @@ function updateDashboardStats() {
     }
 }
 
+
 /* =========================
-   MODULE v0.4: RPH GENERATOR
+   SETTINGS & API KEY MANAGEMENT
 ========================= */
 
-function initializeGenerator() {
-    const form = document.getElementById('form-generate-rph');
-    if (form) {
-        form.addEventListener('submit', handleGenerateRPH);
-    }
-    // Set tarikh hari ini secara lalai
-    const dateInput = document.getElementById('gen-date');
-    if (dateInput && !dateInput.value) {
-        dateInput.valueToDate = new Date();
-        dateInput.value = new Date().toISOString().split('T')[0];
-    }
-}
-
-function populateGeneratorDropdowns() {
-    const appData = getAppData();
-    
-    // 1. Isi Dropdown Jadual Waktu
-    const ttSelect = document.getElementById('gen-timetable-id');
-    if (ttSelect) {
-        ttSelect.innerHTML = '<option value="">-- Sila Pilih Kelas --</option>';
-        if (appData.timetable && appData.timetable.length > 0) {
-            appData.timetable.forEach(item => {
-                const opt = document.createElement('option');
-                opt.value = item.id;
-                opt.innerText = `${item.hari} (${item.masaMula}-${item.masaTamat}) - ${item.subjek} [${item.kelas}]`;
-                ttSelect.appendChild(opt);
-            });
-        }
-    }
-
-    // 2. Isi Dropdown Buku Teks
-    const tbSelect = document.getElementById('gen-textbook-id');
-    if (tbSelect) {
-        tbSelect.innerHTML = '<option value="">-- Sila Pilih Buku Teks --</option>';
-        if (appData.textbooks && appData.textbooks.length > 0) {
-            appData.textbooks.forEach(item => {
-                const opt = document.createElement('option');
-                opt.value = item.id;
-                opt.innerText = `${item.title} (${item.grade})`;
-                tbSelect.appendChild(opt);
-            });
-        }
-    }
-}
-
-/* =========================================================
-   MODULE v0.5: GEMINI AI INTEGRATION (MULTI API KEY SUPPORT)
-========================= */
-
-// 1. Inisialisasi Halaman Tetapan API Key
 function initializeSettings() {
     loadApiKeysUI();
 }
 
-// 2. Muat Paparan Senarai API Key pada Halaman Tetapan
 function loadApiKeysUI() {
     const textarea = document.getElementById('setting-api-keys');
     if (!textarea) return;
 
     const appData = getAppData();
-    
-    // Migration: Sokong data simpanan lama (apiKey tunggal) atau data baharu (array apiKeys)
     let keys = appData.apiKeys || [];
     if (keys.length === 0 && appData.apiKey) {
         keys = [appData.apiKey];
@@ -594,12 +531,10 @@ function loadApiKeysUI() {
     updateApiKeyUICount();
 }
 
-// 3. Simpan Senarai API Key (Dipanggil dari HTML / Form Submit)
 function saveApiKeys() {
     const textarea = document.getElementById('setting-api-keys');
     if (!textarea) return;
 
-    // Bariskan input, buang ruang kosong dan ambil key berpanjang > 0
     const keys = textarea.value
         .split('\n')
         .map(k => k.trim())
@@ -616,7 +551,7 @@ function saveApiKeys() {
 
     const appData = getAppData();
     appData.apiKeys = keys;
-    appData.activeKeyIndex = 0; // Reset penunjuk ke Key pertama
+    appData.activeKeyIndex = 0;
     saveAppData(appData);
 
     updateApiKeyUICount();
@@ -628,7 +563,6 @@ function saveApiKeys() {
 }
 window.saveApiKeys = saveApiKeys;
 
-// 4. Kemaskini Lencana Bilangan Key
 function updateApiKeyUICount() {
     const countBadge = document.getElementById('api-key-count');
     if (!countBadge) return;
@@ -638,7 +572,6 @@ function updateApiKeyUICount() {
     countBadge.innerText = `${keys.length} API Key Disimpan`;
 }
 
-// 5. Dapatkan API Key Semasa yang Aktif
 function getActiveApiKey() {
     const appData = getAppData();
     const keys = appData.apiKeys || (appData.apiKey ? [appData.apiKey] : []);
@@ -651,7 +584,6 @@ function getActiveApiKey() {
     return keys[currentIndex];
 }
 
-// 6. Tukar ke API Key Seterusnya Secara Automatika (Jika Had Rate-Limit 429 Dicapai)
 function rotateToNextApiKey() {
     const appData = getAppData();
     const keys = appData.apiKeys || (appData.apiKey ? [appData.apiKey] : []);
@@ -660,7 +592,7 @@ function rotateToNextApiKey() {
 
     let nextIndex = (appData.activeKeyIndex || 0) + 1;
     if (nextIndex >= keys.length) {
-        nextIndex = 0; // Pusing semula ke Key pertama
+        nextIndex = 0;
     }
 
     appData.activeKeyIndex = nextIndex;
@@ -670,63 +602,323 @@ function rotateToNextApiKey() {
     return keys[nextIndex];
 }
 
-async function handleGenerateRPH(e) {
-    e.preventDefault();
+
+/* =========================================================
+   MODULE: BULK RPH GENERATOR (TWO-STEP FLOW)
+========================================================= */
+
+function initializeGenerator() {
+    // Set tarikh mula (Hari ini) dan tarikh akhir (+4 hari) secara lalai
+    const startDateInput = document.getElementById('gen-start-date');
+    const endDateInput = document.getElementById('gen-end-date');
+
+    const today = new Date();
+    if (startDateInput && !startDateInput.value) {
+        startDateInput.value = today.toISOString().split('T')[0];
+    }
+
+    if (endDateInput && !endDateInput.value) {
+        const futureDate = new Date();
+        futureDate.setDate(today.getDate() + 4);
+        endDateInput.value = futureDate.toISOString().split('T')[0];
+    }
+}
+
+// Helper: Tukar format YYYY-MM-DD ke Nama Hari Bahasa Melayu
+function getMalayDayName(dateString) {
+    const date = new Date(dateString + 'T00:00:00');
+    const days = ['Ahad', 'Isnin', 'Selasa', 'Rabu', 'Khamis', 'Jumaat', 'Sabtu'];
+    return days[date.getDay()];
+}
+
+// ---------------------------------------------------------
+// LANGKAH 1: Semak Jadual Waktu
+// ---------------------------------------------------------
+function handleCheckSchedule() {
+    const startDateStr = document.getElementById('gen-start-date')?.value;
+    const endDateStr = document.getElementById('gen-end-date')?.value;
+
+    if (!startDateStr || !endDateStr) {
+        alert("Sila pilih Tarikh Mula dan Tarikh Akhir.");
+        return;
+    }
+
+    const startDate = new Date(startDateStr + 'T00:00:00');
+    const endDate = new Date(endDateStr + 'T00:00:00');
+
+    if (startDate > endDate) {
+        alert("Tarikh Mula tidak boleh melebihi Tarikh Akhir.");
+        return;
+    }
 
     const appData = getAppData();
-    const apiKey = appData.apiKey?.trim();
+    const timetable = appData.timetable || [];
+    const textbooks = appData.textbooks || [];
 
-    // Semak jika API Key wujud
+    if (timetable.length === 0) {
+        alert("Tiada jadual waktu didaftarkan lagi. Sila tambah jadual waktu di halaman Jadual Waktu terlebih dahulu.");
+        return;
+    }
+
+    const detectedSessions = [];
+    let currDate = new Date(startDate);
+
+    while (currDate <= endDate) {
+        const year = currDate.getFullYear();
+        const month = String(currDate.getMonth() + 1).padStart(2, '0');
+        const day = String(currDate.getDate()).padStart(2, '0');
+        
+        const formattedDate = `${year}-${month}-${day}`;
+        const displayDate = `${day}/${month}/${year}`;
+        const malayDay = getMalayDayName(formattedDate);
+
+        const dayClasses = timetable.filter(item => item.hari === malayDay);
+
+        dayClasses.forEach(item => {
+            detectedSessions.push({
+                date: formattedDate,
+                displayDate: displayDate,
+                hari: malayDay,
+                timetableId: item.id,
+                kelas: item.kelas,
+                subjek: item.subjek,
+                masaMula: item.masaMula,
+                masaTamat: item.masaTamat
+            });
+        });
+
+        currDate.setDate(currDate.getDate() + 1);
+    }
+
+    const container = document.getElementById('step2-container');
+    const listEl = document.getElementById('detected-sessions-list');
+    const badgeEl = document.getElementById('detected-count-badge');
+
+    if (detectedSessions.length === 0) {
+        alert("Tiada sesi kelas ditemui dalam julat tarikh tersebut mengikut jadual waktu anda.");
+        if (container) container.classList.add('hidden');
+        return;
+    }
+
+    if (badgeEl) badgeEl.innerText = `${detectedSessions.length} Sesi Ditemui`;
+
+    listEl.innerHTML = '';
+    detectedSessions.forEach((session, index) => {
+        const card = document.createElement('div');
+        card.className = "session-card bg-slate-50 border border-slate-200 rounded-2xl p-4 md:p-5 space-y-4 shadow-sm";
+        card.dataset.index = index;
+        card.dataset.date = session.date;
+        card.dataset.displayDate = session.displayDate;
+        card.dataset.hari = session.hari;
+        card.dataset.kelas = session.kelas;
+        card.dataset.subjek = session.subjek;
+        card.dataset.masa = `${session.masaMula} - ${session.masaTamat}`;
+
+        let tbOptions = `<option value="">-- Pilih Buku Teks --</option>`;
+        textbooks.forEach(tb => {
+            const title = tb.title || `Buku Teks ${tb.id}`;
+            const isMatched = title.toLowerCase().includes((session.subjek || '').toLowerCase());
+            tbOptions += `<option value="${tb.id}" ${isMatched ? 'selected' : ''}>${title} (${tb.grade || ''})</option>`;
+        });
+
+        card.innerHTML = `
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
+                <div class="flex items-center gap-2">
+                    <span class="px-3 py-1 rounded-lg bg-blue-100 text-blue-800 font-bold text-xs">
+                        📅 ${session.displayDate} (${session.hari})
+                    </span>
+                    <span class="px-3 py-1 rounded-lg bg-amber-100 text-amber-800 font-bold text-xs">
+                        🏫 ${session.kelas}
+                    </span>
+                    <span class="px-3 py-1 rounded-lg bg-purple-100 text-purple-800 font-bold text-xs">
+                        📚 ${session.subjek}
+                    </span>
+                </div>
+                <span class="text-xs font-semibold text-slate-500">
+                    ⏰ ${session.masaMula} - ${session.masaTamat}
+                </span>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Buku Teks Rujukan</label>
+                    <select class="session-textbook w-full border border-slate-200 rounded-xl p-2.5 bg-white text-xs outline-none focus:ring-2 focus:ring-blue-500">
+                        ${tbOptions}
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Bab / Tajuk / Muka Surat</label>
+                    <input type="text" class="session-topic w-full border border-slate-200 rounded-xl p-2.5 bg-white text-xs outline-none focus:ring-2 focus:ring-blue-500" 
+                        placeholder="Contoh: Bab 1: Tajuk Utama (m/s 10-15)" required />
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Aras Murid</label>
+                    <select class="session-level w-full border border-slate-200 rounded-xl p-2.5 bg-white text-xs outline-none focus:ring-2 focus:ring-blue-500">
+                        <option value="Sederhana / Pelbagai">Sederhana / Pelbagai</option>
+                        <option value="Cemerlang / Tinggi">Cemerlang / Tinggi</option>
+                        <option value="Pemulihan / Galakan">Pemulihan / Galakan</option>
+                    </select>
+                </div>
+            </div>
+        `;
+        listEl.appendChild(card);
+    });
+
+    if (container) container.classList.remove('hidden');
+    showNotification(`🔍 Selesai! ${detectedSessions.length} sesi kelas dijumpai.`);
+}
+
+// ---------------------------------------------------------
+// LANGKAH 2: Jana Semua RPH Secare Pukal
+// ---------------------------------------------------------
+async function handleGenerateBulkRPH() {
+    const cards = document.querySelectorAll('.session-card');
+    if (cards.length === 0) {
+        alert("Tiada sesi kelas untuk dijana.");
+        return;
+    }
+
+    const sessionsToProcess = [];
+    let isValid = true;
+
+    cards.forEach((card) => {
+        const date = card.dataset.date;
+        const displayDate = card.dataset.displayDate;
+        const hari = card.dataset.hari;
+        const kelas = card.dataset.kelas;
+        const subjek = card.dataset.subjek;
+        const masa = card.dataset.masa;
+
+        const textbookId = card.querySelector('.session-textbook')?.value;
+        const topic = card.querySelector('.session-topic')?.value?.trim();
+        const level = card.querySelector('.session-level')?.value;
+
+        if (!topic) {
+            isValid = false;
+            card.querySelector('.session-topic')?.focus();
+        }
+
+        sessionsToProcess.push({
+            date, displayDate, hari, kelas, subjek, masa,
+            textbookId, topic, level
+        });
+    });
+
+    if (!isValid) {
+        alert("Sila lengkapkan ruangan 'Bab / Tajuk / Muka Surat' untuk semua sesi kelas yang disenaraikan.");
+        return;
+    }
+
+    let apiKey = getActiveApiKey();
     if (!apiKey) {
-        alert("Sila masukkan Gemini API Key di halaman 'Tetapan' terlebih dahulu!");
+        alert("Sila masukkan sekurang-kurangnya 1 Gemini API Key di halaman Tetapan terlebih dahulu!");
         changePage('settings');
         return;
     }
 
-    const dateVal = document.getElementById('gen-date')?.value;
-    const ttId = document.getElementById('gen-timetable-id')?.value;
-    const tbId = document.getElementById('gen-textbook-id')?.value;
-    const topicVal = document.getElementById('gen-topic')?.value;
-    const levelVal = document.getElementById('gen-level')?.value;
+    const progressContainer = document.getElementById('rph-progress-container');
+    const progressStatus = document.getElementById('rph-progress-status');
+    const progressCount = document.getElementById('rph-progress-count');
+    const progressBar = document.getElementById('rph-progress-bar');
+    const progressDetail = document.getElementById('rph-progress-detail');
+    const btnGenerate = document.getElementById('btn-generate-bulk');
 
-    const selectedTT = appData.timetable?.find(item => item.id == ttId);
-    const selectedTB = appData.textbooks?.find(item => item.id == tbId);
+    if (progressContainer) progressContainer.classList.remove('hidden');
+    if (btnGenerate) btnGenerate.disabled = true;
 
-    if (!selectedTT || !selectedTB) {
-        showNotification("Sila pilih Sesi Kelas dan Buku Teks!");
-        return;
-    }
+    const total = sessionsToProcess.length;
+    let completed = 0;
+    const appData = getAppData();
+    if (!appData.savedRPHs) appData.savedRPHs = [];
 
-    const btnSubmit = e.target.querySelector('button[type="submit"]');
-    const originalBtnText = btnSubmit.innerHTML;
-
-    try {
-        btnSubmit.disabled = true;
-        btnSubmit.innerHTML = `<span>⏳</span> AI sedang menjana RPH...`;
-
-// 1. Pengesanan Bahasa Secara Dinamik
-        const subjekLower = (selectedTT.subjek || "").toLowerCase();
-        const isEnglish = /english|inggeris/i.test(subjekLower);
+    for (let i = 0; i < total; i++) {
+        const session = sessionsToProcess[i];
         
-        // Tambah regex untuk mengesan subjek agama/arab (termasuk typo 'rab' anda)
-        const isJawi = /arab|rab|jawi|islam|quran|hadis/i.test(subjekLower); 
+        if (progressStatus) progressStatus.innerText = `⏳ Menjana RPH (${i + 1}/${total}): ${session.kelas} - ${session.subjek}...`;
+        if (progressCount) progressCount.innerText = `${completed} / ${total} Selesai`;
+        if (progressBar) progressBar.style.width = `${Math.round((completed / total) * 100)}%`;
+        if (progressDetail) progressDetail.innerText = `Tarikh: ${session.displayDate} | Tajuk: ${session.topic}`;
 
-        let targetLanguage = "Bahasa Melayu sepenuhnya (tulisan Rumi)";
-        if (isEnglish) {
-            targetLanguage = "Bahasa Inggeris sepenuhnya";
-        } else if (isJawi) {
-            targetLanguage = "TULISAN JAWI sepenuhnya. Dilarang sama sekali menggunakan tulisan Rumi/Latin";
+        try {
+            const generatedContent = await generateSingleRPHWithRetry(session);
+            
+            const newRPH = {
+                id: Date.now() + "_" + Math.random().toString(36).substr(2, 5),
+                date: session.date,
+                displayDate: session.displayDate,
+                hari: session.hari,
+                kelas: session.kelas,
+                subjek: session.subjek,
+                title: `RPH: ${session.subjek} (${session.kelas})`,
+                meta: `Tarikh: ${session.displayDate} (${session.hari}) | Masa: ${session.masa}`,
+                sub: `Subjek: ${session.subjek} | Kelas: ${session.kelas} | Tajuk: ${session.topic}`,
+                objectives: generatedContent.objectives || "",
+                emk: generatedContent.emk || "",
+                bbb: generatedContent.bbb || "",
+                induksi: generatedContent.induksi || "",
+                utama: generatedContent.utama || "",
+                penutup: generatedContent.penutup || "",
+                refleksi: generatedContent.refleksi || "",
+                createdAt: new Date().toLocaleString('ms-MY')
+            };
+
+            appData.savedRPHs.unshift(newRPH);
+            saveAppData(appData);
+
+            completed++;
+            if (progressCount) progressCount.innerText = `${completed} / ${total} Selesai`;
+            if (progressBar) progressBar.style.width = `${Math.round((completed / total) * 100)}%`;
+
+        } catch (err) {
+            console.error("Gagal menjana RPH untuk sesi:", session, err);
+            showNotification(`Ralat menjana RPH (${session.kelas} - ${session.subjek}): ${err.message}`, "error");
         }
 
-        // 2. Prompt Ringkas & Padat (Disesuaikan untuk Penjimatan Ruang Cetak)
-        const prompt = `
+        if (i < total - 1) {
+            await new Promise(res => setTimeout(res, 3000));
+        }
+    }
+
+    if (progressStatus) progressStatus.innerText = `🎉 Penjanaan Pukal Selesai! ${completed} RPH Berjaya Dijana.`;
+    if (progressBar) progressBar.style.width = `100%`;
+    if (progressDetail) progressDetail.innerText = `Semua draf RPH telah disimpan ke dalam halaman Rekod RPH.`;
+    if (btnGenerate) btnGenerate.disabled = false;
+
+    updateDashboardStats();
+    showNotification(`🎉 Tahniah! ${completed} Draf RPH berjaya dijana!`);
+}
+
+// ---------------------------------------------------------
+// HELPER: Panggilan Gemini API dengan Auto-Rotation
+// ---------------------------------------------------------
+async function generateSingleRPHWithRetry(session, retryCount = 0) {
+    const maxRetries = 3;
+    let apiKey = getActiveApiKey();
+
+    if (!apiKey) throw new Error("Tiada API Key yang aktif.");
+
+    const subjekLower = (session.subjek || "").toLowerCase();
+    const isEnglish = /english|inggeris/i.test(subjekLower);
+    const isJawi = /arab|rab|jawi|islam|quran|hadis/i.test(subjekLower); 
+
+    let targetLanguage = "Bahasa Melayu sepenuhnya (tulisan Rumi)";
+    if (isEnglish) {
+        targetLanguage = "Bahasa Inggeris sepenuhnya";
+    } else if (isJawi) {
+        targetLanguage = "TULISAN JAWI sepenuhnya. Dilarang sama sekali menggunakan tulisan Rumi/Latin";
+    }
+
+    const prompt = `
 Sila bertindak sebagai pakar pedagogi dan kurikulum sekolah di Malaysia (KPM).
 Hasilkan Rancangan Pengajaran Harian (RPH) yang ringkas, padat, dan terus kepada sasaran mengikut maklumat berikut:
 
-- Subjek: ${selectedTT.subjek}
-- Kelas / Tingkatan: ${selectedTT.kelas}
-- Tajuk / Muka Surat Buku Teks: ${topicVal} (${selectedTB.title})
-- Aras Murid: ${levelVal}
+- Tarikh: ${session.displayDate} (${session.hari})
+- Masa / Kelas: ${session.masa} | ${session.kelas}
+- Subjek: ${session.subjek}
+- Tajuk / Muka Surat: ${session.topic}
+- Aras Murid: ${session.level}
 
 PERATURAN UTAMA:
 1. BAHASA: Wajib hasilkan SELURUH kandungan RPH dalam ${targetLanguage}.
@@ -746,98 +938,68 @@ PERATURAN UTAMA:
 }
 `;
 
-        // SENARAI MODEL UNTUK DICUBA SECARA AUTOMATIK
-        const modelsToTry = [
-            "gemini-1.5-flash-latest",
-            "gemini-1.5-flash-8b",
-            "gemini-2.0-flash",
-            "gemini-2.5-flash"
-        ];
+    const modelsToTry = [
+        "gemini-1.5-flash-latest",
+        "gemini-1.5-flash-8b",
+        "gemini-2.0-flash",
+        "gemini-2.5-flash"
+    ];
 
-        let response = null;
-        let lastErrorMsg = "";
+    let lastErrorMsg = "";
 
-        // Cuba setiap model satu per satu
-        for (const modelName of modelsToTry) {
-            console.log(`Mencuba menjana RPH menggunakan model: ${modelName}...`);
-            try {
-		const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${apiKey}`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        contents: [{ parts: [{ text: prompt }] }],
-                        generationConfig: {
-                            responseMimeType: "application/json"
-                        }
-                    })
-                });
+    for (const modelName of modelsToTry) {
+        try {
+            const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${apiKey}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    contents: [{ parts: [{ text: prompt }] }],
+                    generationConfig: { responseMimeType: "application/json" }
+                })
+            });
 
-                if (res.ok) {
-                    response = res;
-                    console.log(`Berjaya dijana menggunakan model: ${modelName}`);
-                    break; 
-                } else {
-                    const errData = await res.json().catch(() => ({}));
-                    lastErrorMsg = errData.error?.message || `Status ${res.status}`;
-                    console.warn(`Model ${modelName} gagal: ${lastErrorMsg}`);
+            if (res.status === 429) {
+                rotateToNextApiKey();
+                if (retryCount < maxRetries) {
+                    await new Promise(r => setTimeout(r, 2000));
+                    return await generateSingleRPHWithRetry(session, retryCount + 1);
                 }
-            } catch (err) {
-                lastErrorMsg = err.message;
             }
+
+            if (res.ok) {
+                const data = await res.json();
+                let rawText = data.candidates[0].content.parts[0].text;
+                rawText = rawText.replace(/```json/g, '').replace(/```/g, '').trim();
+                const jsonParsed = JSON.parse(rawText);
+
+                return {
+                    objectives: formatAiField(jsonParsed.objectives),
+                    emk: formatAiField(jsonParsed.emk),
+                    bbb: formatAiField(jsonParsed.bbb),
+                    induksi: formatAiField(jsonParsed.induksi),
+                    utama: formatAiField(jsonParsed.utama),
+                    penutup: formatAiField(jsonParsed.penutup),
+                    refleksi: formatAiField(jsonParsed.refleksi)
+                };
+            } else {
+                const errData = await res.json().catch(() => ({}));
+                lastErrorMsg = errData.error?.message || `Status ${res.status}`;
+            }
+        } catch (err) {
+            lastErrorMsg = err.message;
         }
-
-        // Jika semua model gagal
-        if (!response) {
-            throw new Error(`Semua model AI sibuk atau kuota habis. Mesej Ralat: ${lastErrorMsg}`);
-        }
-
-        const data = await response.json();
-        let rawText = data.candidates[0].content.parts[0].text;
-        
-        // Pembersihan tambahan jika ada markdown
-        rawText = rawText.replace(/```json/g, '').replace(/```/g, '').trim();
-        const aiResult = JSON.parse(rawText);
-
-        // ISI DATA HASIL AI KE DALAM PAPARAN RPH
-        document.getElementById('rph-out-title').innerText = `RPH: ${selectedTT.subjek} (${selectedTT.kelas})`;
-        document.getElementById('rph-out-meta').innerText = `Tarikh: ${dateVal} | Masa: ${selectedTT.masaMula} - ${selectedTT.masaTamat}`;
-        document.getElementById('rph-out-sub').innerText = `Subjek: ${selectedTT.subjek} | Kelas: ${selectedTT.kelas} | Rujukan: ${selectedTB.title}`;
-
-        document.getElementById('rph-edit-objectives').value = formatAiField(aiResult.objectives);
-        document.getElementById('rph-edit-emk').value = formatAiField(aiResult.emk);
-        document.getElementById('rph-edit-bbb').value = formatAiField(aiResult.bbb);
-        document.getElementById('rph-edit-induksi').value = formatAiField(aiResult.induksi);
-        document.getElementById('rph-edit-utama').value = formatAiField(aiResult.utama);
-        document.getElementById('rph-edit-penutup').value = formatAiField(aiResult.penutup);
-        document.getElementById('rph-edit-refleksi').value = formatAiField(aiResult.refleksi);
-
-        const resultContainer = document.getElementById('rph-result-container');
-        if (resultContainer) {
-            resultContainer.classList.remove('hidden');
-            resultContainer.scrollIntoView({ behavior: 'smooth' });
-        }
-
-        showNotification("✨ RPH berjaya dijana oleh AI!");
-
-    } catch (error) {
-        console.error("AI Error:", error);
-        alert(`Gagal menjana RPH: ${error.message}`);
-    } finally {
-        btnSubmit.disabled = false;
-        btnSubmit.innerHTML = originalBtnText;
     }
+
+    throw new Error(lastErrorMsg || "Gagal berkomunikasi dengan Gemini AI.");
 }
+
 
 /* =========================
    HELPER FORMATTER AI
 ========================= */
 function formatAiField(field) {
     if (!field) return "";
-    
-    // Jika sudah berbentuk String biasa
     if (typeof field === "string") return field;
-    
-    // Jika berbentuk Array / Senarai
     if (Array.isArray(field)) {
         return field.map((item, index) => {
             if (typeof item === "object" && item !== null) {
@@ -845,62 +1007,14 @@ function formatAiField(field) {
                 return `${index + 1}. ${val}`;
             }
             return `${index + 1}. ${item}`;
-        }).join("\n"); // Menggunakan single newline supaya lebih padat
+        }).join("\n");
     }
-    
-    // Jika berbentuk Objek tunggal
     if (typeof field === "object") {
         return Object.values(field).join("\n");
     }
-    
     return String(field);
 }
 
-/* =========================
-   FUNGSI SIMPAN RPH (SAVE)
-========================= */
-function saveCurrentRPH() {
-    const appData = getAppData();
-
-    // Ambil data terkini daripada borang RPH
-    const rphTitle = document.getElementById('rph-out-title')?.innerText || "RPH";
-    const rphMeta = document.getElementById('rph-out-meta')?.innerText || "";
-    const rphSub = document.getElementById('rph-out-sub')?.innerText || "";
-
-    const newRPH = {
-        id: Date.now(),
-        date: document.getElementById('gen-date')?.value || new Date().toISOString().split('T')[0],
-        title: rphTitle,
-        meta: rphMeta,
-        sub: rphSub,
-        objectives: document.getElementById('rph-edit-objectives')?.value || "",
-        emk: document.getElementById('rph-edit-emk')?.value || "",
-        bbb: document.getElementById('rph-edit-bbb')?.value || "",
-        induksi: document.getElementById('rph-edit-induksi')?.value || "",
-        utama: document.getElementById('rph-edit-utama')?.value || "",
-        penutup: document.getElementById('rph-edit-penutup')?.value || "",
-        refleksi: document.getElementById('rph-edit-refleksi')?.value || "",
-        createdAt: new Date().toLocaleString('ms-MY')
-    };
-
-    // Inisialisasi senarai savedRPHs jika belum wujud
-    if (!appData.savedRPHs) {
-        appData.savedRPHs = [];
-    }
-
-    // Tambah RPH baharu ke dalam senarai
-    appData.savedRPHs.unshift(newRPH);
-    
-    // Simpan ke Local Storage
-    saveAppData(appData);
-
-    // Kemas kini statistik dashboard jika ada
-    if (typeof updateDashboardStats === 'function') {
-        updateDashboardStats();
-    }
-
-    showNotification("💾 RPH berjaya disimpan ke dalam rekod simpanan!");
-}
 
 /* =========================
    PENGURUSAN REKOD RPH
@@ -913,24 +1027,22 @@ function renderSavedRPHs() {
 
     const records = appData.savedRPHs || [];
 
-    // Jika belum ada rekod
     if (records.length === 0) {
         container.innerHTML = `
             <div class="col-span-full text-center py-12 text-slate-400">
                 <span class="text-4xl block mb-2">📁</span>
                 <p class="font-medium">Belum ada RPH yang disimpan.</p>
-                <p class="text-xs mt-1">Jana RPH baharu dan tekan 'Simpan RPH' untuk melihatnya di sini.</p>
+                <p class="text-xs mt-1">Jana RPH baharu dan ia akan tersimpan secara automatik di sini.</p>
             </div>
         `;
         return;
     }
 
-    // Paparkan kad bagi setiap RPH tersimpan
     container.innerHTML = records.map(item => `
         <div class="bg-slate-50 border border-slate-200 rounded-2xl p-5 hover:shadow-md transition flex flex-col justify-between">
             <div>
                 <div class="flex justify-between items-start mb-2">
-                    <span class="bg-emerald-100 text-emerald-800 text-xs font-extrabold px-2.5 py-1 rounded-md">${item.date}</span>
+                    <span class="bg-emerald-100 text-emerald-800 text-xs font-extrabold px-2.5 py-1 rounded-md">${item.date || item.displayDate}</span>
                     <span class="text-xs text-slate-400">${item.createdAt || ''}</span>
                 </div>
                 <h4 class="font-bold text-slate-800 text-lg mb-1">${item.title}</h4>
@@ -938,10 +1050,10 @@ function renderSavedRPHs() {
             </div>
             
             <div class="flex items-center gap-2 pt-3 border-t border-slate-200">
-                <button onclick="viewSavedRPH(${item.id})" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold py-2.5 px-3 rounded-xl transition text-center flex items-center justify-center gap-1">
-                    👁️ Buka / Cetak
+                <button onclick="viewSavedRPH('${item.id}')" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold py-2.5 px-3 rounded-xl transition text-center flex items-center justify-center gap-1">
+                    👁️ Buka / Lihat
                 </button>
-                <button onclick="deleteSavedRPH(${item.id})" class="bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 text-xs font-bold py-2.5 px-3 rounded-xl transition">
+                <button onclick="deleteSavedRPH('${item.id}')" class="bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 text-xs font-bold py-2.5 px-3 rounded-xl transition">
                     🗑️
                 </button>
             </div>
@@ -949,75 +1061,54 @@ function renderSavedRPHs() {
     `).join('');
 }
 
-// Buka RPH yang dipilih ke dalam paparan cetak/edit
 function viewSavedRPH(id) {
     const appData = getAppData();
-    const item = appData.savedRPHs?.find(r => r.id === id);
+    const item = appData.savedRPHs?.find(r => r.id == id);
     if (!item) return;
 
-    // Tukar ke halaman generator
-    changePage('generator');
-
-    // Isikan data RPH tersimpan ke dalam paparan
-    document.getElementById('rph-out-title').innerText = item.title;
-    document.getElementById('rph-out-meta').innerText = item.meta;
-    document.getElementById('rph-out-sub').innerText = item.sub;
-
-    document.getElementById('rph-edit-objectives').value = item.objectives || "";
-    document.getElementById('rph-edit-emk').value = item.emk || "";
-    document.getElementById('rph-edit-bbb').value = item.bbb || "";
-    document.getElementById('rph-edit-induksi').value = item.induksi || "";
-    document.getElementById('rph-edit-utama').value = item.utama || "";
-    document.getElementById('rph-edit-penutup').value = item.penutup || "";
-    document.getElementById('rph-edit-refleksi').value = item.refleksi || "";
-
-    // Paparkan kawasan RPH
-    const resultContainer = document.getElementById('rph-result-container');
-    if (resultContainer) {
-        resultContainer.classList.remove('hidden');
-        resultContainer.scrollIntoView({ behavior: 'smooth' });
-    }
-
-    showNotification("Memuatkan RPH tersimpan...");
+    alert(`📋 ${item.title}\n\n🎯 Objektif:\n${item.objectives}\n\n📘 Aktiviti Utama:\n${item.utama}\n\n📝 Refleksi:\n${item.refleksi}`);
 }
 
-// Padam RPH daripada rekod
 function deleteSavedRPH(id) {
     if (!confirm("Adakah anda pasti mahu memadam RPH ini daripada rekod simpanan?")) return;
 
     const appData = getAppData();
-    appData.savedRPHs = (appData.savedRPHs || []).filter(r => r.id !== id);
+    appData.savedRPHs = (appData.savedRPHs || []).filter(r => r.id != id);
     saveAppData(appData);
 
     renderSavedRPHs();
-    if (typeof updateDashboardStats === 'function') updateDashboardStats();
+    updateDashboardStats();
     showNotification("RPH berjaya dipadam!");
 }
 
-// Fungsi Cari & Papar RPH Mengikut Julat Tarikh
+
+/* =========================
+   CETAK PUKAL & AUTO REFLEKSI
+========================= */
+
 function filterAndPreviewRPH() {
-    const startDate = document.getElementById('print-start-date').value;
-    const endDate = document.getElementById('print-end-date').value;
+    const startDate = document.getElementById('print-start-date')?.value;
+    const endDate = document.getElementById('print-end-date')?.value;
 
     if (!startDate || !endDate) {
         alert("Sila pilih Tarikh Mula dan Tarikh Akhir!");
         return;
     }
 
-    const appData = typeof getAppData === 'function' ? getAppData() : {};
+    const appData = getAppData();
     const allRPH = appData.savedRPHs || [];
 
-    // Tapis RPH berdasarkan julat tarikh (Format: YYYY-MM-DD)
     const filtered = allRPH.filter(item => item.date >= startDate && item.date <= endDate);
 
     const container = document.getElementById('printable-rph-list');
     const actionBar = document.getElementById('print-action-bar');
     const countText = document.getElementById('print-count-text');
 
-    container.innerHTML = ""; // Kosongkan paparan lama
+    if (!container) return;
+    container.innerHTML = "";
 
     if (filtered.length === 0) {
-        actionBar.classList.add('hidden');
+        if (actionBar) actionBar.classList.add('hidden');
         container.innerHTML = `
             <div class="p-8 text-center bg-white rounded-2xl border border-slate-200 text-slate-500 no-print">
                 Tiada rekod RPH dijumpai pada julat tarikh tersebut.
@@ -1025,12 +1116,10 @@ function filterAndPreviewRPH() {
         return;
     }
 
-    // Paparkan Butang Cetak & Jumlah
-    actionBar.classList.remove('hidden');
-    countText.innerText = `Dijumpai ${filtered.length} rekod RPH untuk dicetak.`;
+    if (actionBar) actionBar.classList.remove('hidden');
+    if (countText) countText.innerText = `Dijumpai ${filtered.length} rekod RPH untuk dicetak.`;
 
-    // Bina paparan RPH
-    filtered.forEach((rph, index) => {
+    filtered.forEach((rph) => {
         const rphCard = document.createElement('div');
         rphCard.className = "rph-print-card bg-white rounded-2xl p-6 border border-slate-200 shadow-sm space-y-4";
         
@@ -1056,37 +1145,33 @@ function filterAndPreviewRPH() {
     });
 }
 
-// 1. Buka Modal Auto-Refleksi
 function openAutoRefleksiModal() {
-  const appData = typeof getAppData === 'function' ? getAppData() : {};
+  const appData = getAppData();
   const allRPH = appData.savedRPHs || [];
 
-  const startDate = document.getElementById('print-start-date').value;
-  const endDate = document.getElementById('print-end-date').value;
+  const startDate = document.getElementById('print-start-date')?.value;
+  const endDate = document.getElementById('print-end-date')?.value;
 
-// TAPIS: Semak julat tarikh DAN semak sama ada refleksi masih berbentuk TEMPLAT
   const filteredRPH = allRPH.filter(item => {
     const inDateRange = (startDate && endDate) 
       ? (item.date >= startDate && item.date <= endDate) 
       : true;
 
     const text = item.refleksi || '';
-
-    // Semak sama ada refleksi masih templat ([...], ____, atau kosong)
     const isStillTemplate = !text || 
                             text.trim() === '' || 
                             text.trim() === '-' ||
                             text.includes('[') || 
                             text.includes(']') ||
-                            text.includes('_'); // <--- Mengesan garisan ____
+                            text.includes('_');
 
     return inDateRange && isStillTemplate;
   });
 
   const container = document.getElementById('class-student-inputs');
+  if (!container) return;
   container.innerHTML = '';
 
-  // Jika semua RPH sudah siap diisi refleksi
   if (filteredRPH.length === 0) {
     container.innerHTML = `
       <div class="text-center py-6">
@@ -1094,7 +1179,7 @@ function openAutoRefleksiModal() {
         <p class="text-xs text-slate-400 mt-1">Tiada RPH ber-templat [ ... ] ditemui untuk julat tarikh yang dipilih.</p>
       </div>
     `;
-    document.getElementById('modal-auto-refleksi').classList.remove('hidden');
+    document.getElementById('modal-auto-refleksi')?.classList.remove('hidden');
     return;
   }
 
@@ -1125,18 +1210,16 @@ function openAutoRefleksiModal() {
     `;
   });
 
-  document.getElementById('modal-auto-refleksi').classList.remove('hidden');
+  document.getElementById('modal-auto-refleksi')?.classList.remove('hidden');
 }
 
-// 2. Tutup Modal
 function closeAutoRefleksiModal() {
-  document.getElementById('modal-auto-refleksi').classList.add('hidden');
+  document.getElementById('modal-auto-refleksi')?.classList.add('hidden');
 }
 
-// 3. Proses Jana Refleksi Pukal (Membenarkan Pengantian Ayat Templat Garis Kosong)
 function applyAutoReflections() {
-  const startDate = document.getElementById('print-start-date').value;
-  const endDate = document.getElementById('print-end-date').value;
+  const startDate = document.getElementById('print-start-date')?.value;
+  const endDate = document.getElementById('print-end-date')?.value;
 
   if (!startDate || !endDate) {
     alert("Sila pilih Tarikh Mula dan Tarikh Akhir pada borang carian terlebih dahulu!");
@@ -1151,17 +1234,14 @@ function applyAutoReflections() {
     classStudentCounts[input.dataset.class] = parseInt(input.value) || 20;
   });
 
-  // Simpan tetapan bilangan murid untuk kegunaan akan datang
   localStorage.setItem('classStudentCounts', JSON.stringify(classStudentCounts));
 
-  const appData = typeof getAppData === 'function' ? getAppData() : {};
+  const appData = getAppData();
   let allRPH = appData.savedRPHs || [];
   let updatedCount = 0;
 
   allRPH.forEach(rph => {
     if (rph.date >= startDate && rph.date <= endDate) {
-      
-      // SEMAKAN BAHARU: Semak sama ada kosong, "-", ATAU mengandungi garisan "____"
       const currentRefleksi = rph.refleksi || '';
       const isRefleksiKosong = 
         !rph.refleksi || 
@@ -1171,186 +1251,29 @@ function applyAutoReflections() {
         currentRefleksi.includes('out of');
 
       if (isRefleksiKosong) {
-        
         const className = rph.sub || rph.class || rph.subject || rph.title || 'Kelas Umum';
         const total = classStudentCounts[className] || 20;
         
-        // Kira murid capai objektif (75% - 100%)
         const minAchieved = Math.ceil(total * 0.75); 
         const achieved = Math.floor(Math.random() * (total - minAchieved + 1)) + minAchieved;
 
-        // BINA AYAT REFLEKSI BAHARU DENGAN NOMBOR
         rph.refleksi = `${achieved} out of ${total} students achieved the learning objectives and were given reinforcement exercises. Students who did not achieve the learning objectives will be given remedial exercises.`;
-        
         updatedCount++;
       }
     }
   });
 
-  // Simpan semula rekod RPH yang telah dikemas kini
-  if (typeof saveAppData === 'function') {
-    saveAppData(appData);
-  } else {
-    localStorage.setItem('rphAppData', JSON.stringify(appData));
-  }
-
+  saveAppData(appData);
   closeAutoRefleksiModal();
 
   if (updatedCount > 0) {
     alert(`⚡ Berjaya mengisi refleksi automatik untuk ${updatedCount} rekod RPH!`);
-    filterAndPreviewRPH(); // Kemaskini paparan di skrin terus
+    filterAndPreviewRPH();
   } else {
     alert("⚠️ Tiada RPH dijumpai dalam julat tarikh tersebut.");
   }
 }
 
-/* ==========================================================
-   1. FUNGSI CETAK TUNGGAL (CETAK / SIMPAN PDF DARI JANA RPH)
-   ========================================================== */
-function printRPH() {
-    // 1. Ambil nilai teks daripada elemen paparan & textarea
-    const title = document.getElementById('rph-out-title')?.innerText || 'RANCANGAN PENGAJARAN HARIAN';
-    const meta = document.getElementById('rph-out-meta')?.innerText || '';
-    const sub = document.getElementById('rph-out-sub')?.innerText || '';
-
-    const objectives = document.getElementById('rph-edit-objectives')?.value || '';
-    const emk = document.getElementById('rph-edit-emk')?.value || '';
-    const bbb = document.getElementById('rph-edit-bbb')?.value || '';
-    const induksi = document.getElementById('rph-edit-induksi')?.value || '';
-    const utama = document.getElementById('rph-edit-utama')?.value || '';
-    const penutup = document.getElementById('rph-edit-penutup')?.value || '';
-    const refleksi = document.getElementById('rph-edit-refleksi')?.value || '';
-
-    // 2. Buka tetingkap cetakan khas yang bersih
-    const printWindow = window.open('', '_blank', 'width=950,height=800');
-
-    // 3. Jana HTML bersih tanpa tag <textarea> untuk cetakan sempurna
-    printWindow.document.write(`
-        <!DOCTYPE html>
-        <html lang="ms">
-        <head>
-            <meta charset="UTF-8">
-            <title>${title}</title>
-            <style>
-                @page { 
-                    size: A4 portrait; 
-                    margin: 10mm 12mm; 
-                }
-                body { 
-                    font-family: Arial, Helvetica, sans-serif; 
-                    color: #000; 
-                    font-size: 10pt; 
-                    line-height: 1.4; 
-                    margin: 0; 
-                    padding: 0; 
-                    background: #fff;
-                }
-                .header { 
-                    border-bottom: 2px solid #000; 
-                    padding-bottom: 6px; 
-                    margin-bottom: 12px; 
-                }
-                .header h2 { 
-                    margin: 0 0 4px 0; 
-                    font-size: 14pt; 
-                    font-weight: bold; 
-                }
-                .header p { 
-                    margin: 0; 
-                    font-size: 9pt; 
-                    color: #333; 
-                }
-                .grid-2 { 
-                    display: flex; 
-                    gap: 10px; 
-                    margin-bottom: 8px; 
-                }
-                .col { 
-                    flex: 1; 
-                }
-                .card { 
-                    border: 1px solid #cbd5e1; 
-                    border-radius: 6px; 
-                    padding: 8px 10px; 
-                    margin-bottom: 8px; 
-                    break-inside: auto; 
-                    page-break-inside: auto; 
-                }
-                .card-title { 
-                    font-weight: bold; 
-                    font-size: 9pt; 
-                    text-transform: uppercase; 
-                    color: #1e293b; 
-                    margin-bottom: 4px; 
-                    border-bottom: 1px solid #e2e8f0; 
-                    padding-bottom: 2px; 
-                }
-                .card-body { 
-                    font-size: 9.5pt; 
-                    white-space: pre-wrap; 
-                    word-break: break-word; 
-                }
-            </style>
-        </head>
-        <body>
-            <div class="header">
-                <h2>${title}</h2>
-                <p>${meta} &nbsp;|&nbsp; ${sub}</p>
-            </div>
-
-            <div class="card">
-                <div class="card-title">🎯 Objektif Pembelajaran</div>
-                <div class="card-body">${objectives}</div>
-            </div>
-
-            <div class="grid-2">
-                <div class="col card">
-                    <div class="card-title">💡 Elemen Merentas Kurikulum (EMK)</div>
-                    <div class="card-body">${emk}</div>
-                </div>
-                <div class="col card">
-                    <div class="card-title">📦 Bahan Bantu Belajar (BBB)</div>
-                    <div class="card-body">${bbb}</div>
-                </div>
-            </div>
-
-            <div class="card">
-                <div class="card-title">🚀 Set Induksi (5 Minit)</div>
-                <div class="card-body">${induksi}</div>
-            </div>
-
-            <div class="card">
-                <div class="card-title">📘 Aktiviti Utama</div>
-                <div class="card-body">${utama}</div>
-            </div>
-
-            <div class="card">
-                <div class="card-title">🏁 Penutup (5 Minit)</div>
-                <div class="card-body">${penutup}</div>
-            </div>
-
-            <div class="card">
-                <div class="card-title">📝 Refleksi / Impak PdP</div>
-                <div class="card-body">${refleksi}</div>
-            </div>
-
-            <script>
-                setTimeout(function() {
-                    window.print();
-                    window.close();
-                }, 300);
-            </script>
-        </body>
-        </html>
-    `);
-
-    printWindow.document.close();
-}
-
-
-/* ==========================================================
-   2. FUNGSI CETAK PUKAL (MENGASINGKAN RPH DARIPADA UI SISTEM)
-   ========================================================== */
 function cetakDokumenRPH() {
   const container = document.getElementById('printable-rph-list');
   
@@ -1359,21 +1282,7 @@ function cetakDokumenRPH() {
     return;
   }
 
-  // 1. Klip (Clone) kontena untuk mengelakkan gangguan pada paparan skrin asal
   const clone = container.cloneNode(true);
-  const origTextareas = container.querySelectorAll('textarea');
-  const clonedTextareas = clone.querySelectorAll('textarea');
-
-  // 2. Tukar semua <textarea> kepada <div> tulen supaya tidak tertolak ke Muka Surat 2
-  clonedTextareas.forEach((ta, idx) => {
-    const val = origTextareas[idx] ? origTextareas[idx].value : ta.value;
-    const div = document.createElement('div');
-    div.className = 'whitespace-pre-wrap text-sm text-slate-800 leading-relaxed';
-    div.innerText = val;
-    ta.parentNode.replaceChild(div, ta);
-  });
-
-  // 3. Buka tetingkap cetakan baharu
   const printWindow = window.open('', '_blank', 'width=950,height=800');
   
   printWindow.document.write(`
@@ -1384,50 +1293,25 @@ function cetakDokumenRPH() {
       <title>Cetak Dokumen RPH Pukal</title>
       <script src="https://cdn.tailwindcss.com"></script>
       <style>
-        @page { 
-          size: A4 portrait; 
-          margin: 10mm 12mm; 
-        }
+        @page { size: A4 portrait; margin: 10mm 12mm; }
         @media print {
-          body { 
-            padding: 0 !important; 
-            background: #ffffff !important; 
-          }
+          body { padding: 0 !important; background: #ffffff !important; }
           .rph-print-card {
             page-break-after: always !important;
             break-after: page !important;
-            break-inside: auto !important;
             box-shadow: none !important;
             border: 1px solid #cbd5e1 !important;
-            margin-bottom: 0 !important;
           }
-          /* Elakkan muka surat kosong di akhir dokumen */
-          .rph-print-card:last-child {
-            page-break-after: avoid !important;
-            break-after: avoid !important;
-          }
+          .rph-print-card:last-child { page-break-after: avoid !important; }
           .no-print { display: none !important; }
         }
-        body {
-          background-color: #ffffff !important;
-          color: #000000 !important;
-          padding: 15px;
-          font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-        }
-        .rph-print-card {
-          background: #ffffff;
-          border: 1px solid #e2e8f0;
-          border-radius: 0.75rem;
-          padding: 1.25rem;
-          margin-bottom: 1.5rem;
-        }
+        body { background: #ffffff; padding: 15px; font-family: ui-sans-serif, system-ui, sans-serif; }
       </style>
     </head>
     <body>
       <div class="max-w-4xl mx-auto space-y-6">
         ${clone.innerHTML}
       </div>
-
       <script>
         window.onload = function() {
           setTimeout(function() {
@@ -1442,3 +1326,19 @@ function cetakDokumenRPH() {
 
   printWindow.document.close();
 }
+
+
+/* =========================================================
+   EDARKAN FUNGSI KE SKOP GLOBAL (UNTUK ELEMEN HTML)
+========================================================= */
+window.handleCheckSchedule = handleCheckSchedule;
+window.handleGenerateBulkRPH = handleGenerateBulkRPH;
+window.filterAndPreviewRPH = filterAndPreviewRPH;
+window.openAutoRefleksiModal = openAutoRefleksiModal;
+window.closeAutoRefleksiModal = closeAutoRefleksiModal;
+window.applyAutoReflections = applyAutoReflections;
+window.cetakDokumenRPH = cetakDokumenRPH;
+window.viewSavedRPH = viewSavedRPH;
+window.deleteSavedRPH = deleteSavedRPH;
+window.deleteTimetable = deleteTimetable;
+window.deleteTextbook = deleteTextbook;

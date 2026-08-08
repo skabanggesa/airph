@@ -626,6 +626,7 @@ function saveApiKeys() {
         alert(`${keys.length} API Key berjaya disimpan!`);
     }
 }
+window.saveApiKeys = saveApiKeys;
 
 // 4. Kemaskini Lencana Bilangan Key
 function updateApiKeyUICount() {

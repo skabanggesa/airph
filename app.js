@@ -877,7 +877,7 @@ async function handleGenerateBulkRPH() {
         }
 
         if (i < total - 1) {
-            await new Promise(res => setTimeout(res, 3000));
+            await new Promise(res => setTimeout(res, 1000));
         }
     }
 

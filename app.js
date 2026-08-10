@@ -1218,60 +1218,95 @@ function closeAutoRefleksiModal() {
 }
 
 function applyAutoReflections() {
-  const startDate = document.getElementById('print-start-date')?.value;
-  const endDate = document.getElementById('print-end-date')?.value;
+    const startDate = document.getElementById('print-start-date')?.value;
+    const endDate = document.getElementById('print-end-date')?.value;
 
-  if (!startDate || !endDate) {
-    alert("Sila pilih Tarikh Mula dan Tarikh Akhir pada borang carian terlebih dahulu!");
-    closeAutoRefleksiModal();
-    return;
-  }
-
-  const inputs = document.querySelectorAll('.class-student-count');
-  const classStudentCounts = {};
-  
-  inputs.forEach(input => {
-    classStudentCounts[input.dataset.class] = parseInt(input.value) || 20;
-  });
-
-  localStorage.setItem('classStudentCounts', JSON.stringify(classStudentCounts));
-
-  const appData = getAppData();
-  let allRPH = appData.savedRPHs || [];
-  let updatedCount = 0;
-
-  allRPH.forEach(rph => {
-    if (rph.date >= startDate && rph.date <= endDate) {
-      const currentRefleksi = rph.refleksi || '';
-      const isRefleksiKosong = 
-        !rph.refleksi || 
-        currentRefleksi.trim() === '' || 
-        currentRefleksi === '-' || 
-        currentRefleksi.includes('____') || 
-        currentRefleksi.includes('out of');
-
-      if (isRefleksiKosong) {
-        const className = rph.sub || rph.class || rph.subject || rph.title || 'Kelas Umum';
-        const total = classStudentCounts[className] || 20;
-        
-        const minAchieved = Math.ceil(total * 0.75); 
-        const achieved = Math.floor(Math.random() * (total - minAchieved + 1)) + minAchieved;
-
-        rph.refleksi = `${achieved} out of ${total} students achieved the learning objectives and were given reinforcement exercises. Students who did not achieve the learning objectives will be given remedial exercises.`;
-        updatedCount++;
-      }
+    if (!startDate || !endDate) {
+        alert("Sila pilih Tarikh Mula dan Tarikh Akhir pada borang carian terlebih dahulu!");
+        closeAutoRefleksiModal();
+        return;
     }
-  });
 
-  saveAppData(appData);
-  closeAutoRefleksiModal();
+    const inputs = document.querySelectorAll('.class-student-count');
+    const classStudentCounts = {};
+    
+    inputs.forEach(input => {
+        classStudentCounts[input.dataset.class] = parseInt(input.value) || 20;
+    });
 
-  if (updatedCount > 0) {
-    alert(`⚡ Berjaya mengisi refleksi automatik untuk ${updatedCount} rekod RPH!`);
-    filterAndPreviewRPH();
-  } else {
-    alert("⚠️ Tiada RPH dijumpai dalam julat tarikh tersebut.");
-  }
+    localStorage.setItem('classStudentCounts', JSON.stringify(classStudentCounts));
+
+    const appData = getAppData();
+    let allRPH = appData.savedRPHs || [];
+    let updatedCount = 0;
+
+    allRPH.forEach(rph => {
+        if (rph.date >= startDate && rph.date <= endDate) {
+            const currentRefleksi = rph.refleksi || '';
+            const isRefleksiKosong = 
+                !rph.refleksi || 
+                currentRefleksi.trim() === '' || 
+                currentRefleksi === '-' || 
+                currentRefleksi.includes('____') || 
+                currentRefleksi.includes('[') ||
+                currentRefleksi.includes('out of');
+
+            if (isRefleksiKosong) {
+                const className = rph.sub || rph.class || rph.subject || rph.title || 'Kelas Umum';
+                const total = classStudentCounts[className] || 20;
+                
+                const minAchieved = Math.ceil(total * 0.75); 
+                const achieved = Math.floor(Math.random() * (total - minAchieved + 1)) + minAchieved;
+                const notAchieved = total - achieved;
+
+// --- 🔍 SISTEM PENGESANAN BAHASA PINTAR (VERSI REGEX) ---
+const stringPencarian = (className + " " + (rph.subject || "")).toLowerCase();
+
+// 1. Kesan Subjek Inggeris & DLP (Semua MT & SN adalah DLP)
+// \b memastikan shortform bi, mt, dan sn mesti berdiri sendiri.
+const isEnglish = /english|dlp|mathematics|science|matematik|sains|\bbi\b|\bmt\b|\bsn\b/.test(stringPencarian);
+
+// 2. Kesan Subjek Agama / Jawi
+// \b memastikan 'pai' dan 'ba' mesti berdiri sendiri, tidak akan mengganggu perkataan 'mencapai' atau 'baca'.
+const isJawi = /pendidikan islam|\bpai\b|bahasa arab|\bba\b|tasmik|jawi|\bulum\b|quran/.test(stringPencarian);
+
+                // --- ✍️ MASUKKAN TEKS REFLEKSI MENGIKUT BAHASA ---
+                if (isJawi) {
+                    // TULISAN JAWI
+                    if (notAchieved === 0) {
+                        rph.refleksi = `كسموا ${total} اورڠ موريد برجاي منچڤاي اوبجيکتيف ڤمبلاجرن ڤد هاري اين. لاتيهن ڤڠاياءن تله دبريکن.`;
+                    } else {
+                        rph.refleksi = `سراماي ${achieved} درڤد ${total} اورڠ موريد تله برجاي منچڤاي اوبجيکتيف ڤمبلاجرن دان دبريکن لاتيهن ڤڠوکوهن. ${notAchieved} اورڠ موريد يڠ بلوم مڠواساءي تله دبريکن بيمبيڠن سوسولن.`;
+                    }
+                } else if (isEnglish) {
+                    // BAHASA INGGERIS (ENGLISH / DLP)
+                    if (notAchieved === 0) {
+                        rph.refleksi = `All ${total} students successfully achieved the learning objectives today. Enrichment activities were provided.`;
+                    } else {
+                        rph.refleksi = `${achieved} out of ${total} students achieved the learning objectives and were given reinforcement exercises. ${notAchieved} students who needed extra guidance were given remedial exercises.`;
+                    }
+                } else {
+                    // BAHASA MELAYU RUMI (LALAI / DEFAULT)
+                    if (notAchieved === 0) {
+                        rph.refleksi = `Kesemua ${total} orang murid berjaya mencapai objektif pembelajaran pada hari ini. Latihan pengayaan telah diberikan.`;
+                    } else {
+                        rph.refleksi = `Seramai ${achieved} daripada ${total} orang murid telah berjaya mencapai objektif pembelajaran dan diberikan latihan pengukuhan. ${notAchieved} orang murid yang belum menguasai telah diberikan bimbingan susulan.`;
+                    }
+                }
+                updatedCount++;
+            }
+        }
+    });
+
+    saveAppData(appData);
+    closeAutoRefleksiModal();
+
+    if (updatedCount > 0) {
+        alert(`⚡ Berjaya mengisi refleksi automatik (Sokongan Pelbagai Bahasa & Jawi) untuk ${updatedCount} rekod RPH!`);
+        filterAndPreviewRPH();
+    } else {
+        alert("⚠️ Tiada RPH dijumpai dalam julat tarikh tersebut.");
+    }
 }
 
 function cetakDokumenRPH() {

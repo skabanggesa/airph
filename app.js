@@ -899,9 +899,14 @@ async function generateSingleRPHWithRetry(session, retryCount = 0) {
 
     if (!apiKey) throw new Error("Tiada API Key yang aktif.");
 
-    const subjekLower = (session.subjek || "").toLowerCase();
-    const isEnglish = /english|inggeris/i.test(subjekLower);
-    const isJawi = /arab|rab|jawi|islam|quran|hadis/i.test(subjekLower); 
+    // GABUNGKAN subjek dan kelas untuk carian yang lebih tepat
+    const stringPencarian = ((session.subjek || "") + " " + (session.kelas || "")).toLowerCase();
+
+    // 1. Kesan Subjek Inggeris, Sains & Matematik (DLP), dan shortform (bi, mt, sn)
+    const isEnglish = /english|inggeris|dlp|mathematics|science|matematik|sains|\bbi\b|\bmt\b|\bsn\b/i.test(stringPencarian);
+    
+    // 2. Kesan Subjek Agama / Jawi beserta shortform (pai, ba, tas) menggunakan word boundary (\b)
+    const isJawi = /pendidikan islam|\bpai\b|bahasa arab|\bba\b|tasmik|\btas\b|jawi|\bulum\b|quran|hadis/i.test(stringPencarian); 
 
     let targetLanguage = "Bahasa Melayu sepenuhnya (tulisan Rumi)";
     if (isEnglish) {

@@ -116,3 +116,9 @@
     margin-bottom: 2px !important;
   }
 }
+
+/* RPT module */
+#page-rpt textarea { line-height: 1.45; resize: vertical; }
+#rpt-library article { min-width: 0; }
+.session-card textarea { line-height: 1.45; }
+@media print { #page-rpt { display:none !important; } }

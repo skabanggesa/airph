@@ -1390,7 +1390,7 @@ window.deleteTextbook = deleteTextbook;
    semakan sesi serta penjanaan dengan data RPT yang disahkan.
 ========================================================== */
 
-const RPT_STORAGE_VERSION = '0.9-full-lesson-audit';
+const RPT_STORAGE_VERSION = '1.0-standard-pairing';
 
 function initializeRPTModule() {
     const form = document.getElementById('form-rpt-upload');
@@ -1504,7 +1504,7 @@ function parseRPTHtml(html, meta) {
 
                 // Gunakan kedudukan sebenar sel lesson untuk mencari SK/SP dan BBM.
                 const lessonCell = cells[lessonIndex] || '';
-                const standardsCell = cells[lessonIndex + 1] || '';
+                const standardsCell = (tr.querySelectorAll('th,td')[lessonIndex + 1]?.innerHTML) || cells[lessonIndex + 1] || '';
                 const referenceCell = cells[lessonIndex + 2] || cells[cells.length - 1] || '';
                 const bucket = ensureWeek(week, date);
                 const fields = extractRPTFields(standardsCell, meta.subject);
@@ -1581,17 +1581,36 @@ function parseRPTHtml(html, meta) {
 function cleanRPTText(value) { return String(value || '').replace(/\u00a0/g, ' ').replace(/[\t ]+/g, ' ').replace(/\s*\n\s*/g, ' ').trim(); }
 function toISODate(d,m,y) { return `${y}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}`; }
 
-function extractRPTFields(text, subject) {
-    const codes = String(text || '').match(/\b\d+\.\d+(?:\.\d+)?\.?\s*[^\d]*?(?=(?:\b\d+\.\d+(?:\.\d+)?\b)|$)/g) || [];
-    const standards = [], learning = [];
-    codes.forEach(raw => {
-        const item = cleanRPTText(raw).replace(/\.$/, '');
-        const code = item.match(/^(\d+\.\d+(?:\.\d+)?)/)?.[1];
-        if (!code) return;
-        if (code.split('.').length >= 3) learning.push(item);
-        else standards.push(item);
+function extractRPTFields(htmlOrText, subject) {
+    // BI DOCX meletakkan SK dan SP sebagai perenggan berasingan di dalam sel.
+    // Jangan ratakan innerHTML kepada textContent: sempadan perenggan penting
+    // untuk membezakan pasangan Content Standard (x.x) dan Learning Standard (x.x.x).
+    const holder = document.createElement('div');
+    holder.innerHTML = String(htmlOrText || '');
+    let paragraphs = [...holder.querySelectorAll('p, li')]
+        .map(el => cleanRPTText(el.textContent))
+        .filter(Boolean);
+    if (!paragraphs.length) {
+        paragraphs = String(htmlOrText || '').replace(/<br\s*\/?\s*>/gi, '\n').replace(/<[^>]+>/g, '\n')
+            .split(/\n+/).map(cleanRPTText).filter(Boolean);
+    }
+    // A paragraph can be split by Word into visual line breaks. Join unnumbered
+    // continuation lines to the preceding standard rather than losing the text.
+    const entries = [];
+    paragraphs.forEach(line => {
+        const m = line.match(/^\s*(\d+(?:\.\d+){1,2})\.?\s+(.+)$/);
+        if (m) entries.push({ code:m[1], depth:m[1].split('.').length, text:`${m[1]} ${m[2]}` });
+        else if (entries.length) entries[entries.length-1].text += ` ${line}`;
     });
-    return { contentStandard:[...new Set(standards)].join('\n'), learningStandard:[...new Set(learning)].join('\n') };
+    const standards = [], learning = [];
+    entries.forEach(entry => {
+        if (entry.depth === 2) standards.push(entry.text);
+        else if (entry.depth >= 3) learning.push(entry.text);
+    });
+    return {
+        contentStandard: [...new Set(standards)].join('\n'),
+        learningStandard: [...new Set(learning)].join('\n')
+    };
 }
 
 function renderRPTLibrary() {
@@ -1606,7 +1625,7 @@ function renderRPTLibrary() {
         <p class="text-xs text-slate-600 mt-1">${r.weeks.reduce((n,w)=>n+(Array.isArray(w.lessons)?w.lessons.length:0),0)} lesson disimpan dalam ${r.weeks.length} minggu.</p>
         <details class="mt-3 text-xs text-slate-600">
           <summary class="cursor-pointer font-semibold text-blue-700">Lihat pecahan minggu dan semua lesson</summary>
-          <ol class="mt-2 space-y-3 list-decimal pl-5">${r.weeks.map(w => `<li><div class="font-semibold text-slate-700">Minggu ${w.week}: ${escapeHTML(w.dateRange || '')}</div>${Array.isArray(w.lessons) && w.lessons.length ? `<ol class="mt-1 ml-4 list-disc space-y-1">${w.lessons.map((lesson,i)=>`<li>${escapeHTML(lesson.title || `Lesson ${i+1}`)}${lesson.contentStandard ? `<div class="text-slate-500 mt-0.5">SK: ${escapeHTML(lesson.contentStandard)}</div>` : ''}${lesson.learningStandard ? `<div class="text-slate-500">SP: ${escapeHTML(lesson.learningStandard)}</div>` : ''}</li>`).join('')}</ol>` : `<div class="mt-1 text-amber-700">Tiada lesson direkodkan.</div>`}</li>`).join('')}</ol>
+          <ol class="mt-2 space-y-3 list-decimal pl-5">${r.weeks.map(w => `<li><div class="font-semibold text-slate-700">Minggu ${w.week}: ${escapeHTML(w.dateRange || '')}</div>${Array.isArray(w.lessons) && w.lessons.length ? `<ol class="mt-1 ml-4 list-disc space-y-1">${w.lessons.map((lesson,i)=>`<li>${escapeHTML(lesson.title || `Lesson ${i+1}`)}${lesson.contentStandard ? `<div class="text-slate-500 mt-0.5">SK: ${escapeHTML(lesson.contentStandard)}</div>` : `<div class="text-amber-700">SK: Tidak dinyatakan dalam RPT</div>`}${lesson.learningStandard ? `<div class="text-slate-500">SP: ${escapeHTML(lesson.learningStandard)}</div>` : `<div class="text-amber-700">SP: Tidak dinyatakan dalam RPT</div>`}</li>`).join('')}</ol>` : `<div class="mt-1 text-amber-700">Tiada lesson direkodkan.</div>`}</li>`).join('')}</ol>
         </details>
         <button type="button" onclick="deleteRPT('${r.id}')" class="mt-3 text-xs text-red-600 font-semibold">Padam RPT</button>
       </article>`).join('') : '<p class="text-sm text-slate-400">Belum ada RPT dimuat naik.</p>';

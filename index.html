@@ -76,6 +76,11 @@
       <span>Buku Teks</span>
     </button>
 
+    <!-- Modul RPT -->
+    <button type="button" data-page="rpt" onclick="changePage('rpt')" class="menu-item w-full flex items-center gap-3 px-4 py-3 rounded-xl text-slate-700 hover:bg-slate-100 hover:text-slate-900 transition-colors cursor-pointer text-left">
+      <span class="w-5 h-5 flex items-center justify-center">📑</span><span>RPT Kumpulan B</span>
+    </button>
+
     <!-- 4. Jana RPH -->
     <button type="button" data-page="generator" onclick="changePage('generator')" class="menu-item w-full flex items-center gap-3 px-4 py-3 rounded-xl text-slate-700 hover:bg-slate-100 hover:text-slate-900 transition-colors cursor-pointer text-left">
       <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -131,7 +136,7 @@
       <div class="relative z-10 max-w-2xl">
         <h1 class="text-3xl md:text-5xl font-extrabold mb-4 tracking-tight">Selamat Datang ke AI RPH Generator</h1>
         <p class="text-blue-100 text-lg md:text-xl leading-relaxed font-light">
-          Sistem pintar untuk membantu guru menjana Rancangan Pengajaran Harian berdasarkan jadual waktu dan kandungan buku teks.
+          Sistem pintar untuk membantu guru menjana Rancangan Pengajaran Harian berdasarkan jadual waktu dan RPT Kumpulan B yang disahkan guru.
         </p>
         <div class="mt-8 flex flex-wrap gap-4">
           <button onclick="changePage('generator')" class="bg-white text-blue-700 font-bold px-6 py-3.5 rounded-xl shadow-lg hover:shadow-xl hover:-translate-y-0.5 focus:ring-4 focus:ring-blue-300 transition-all duration-300 cursor-pointer">
@@ -361,6 +366,24 @@
       </div>
     </div>
 
+  </div>
+
+  <!-- ==================== MODUL RPT KUMPULAN B ==================== -->
+  <div id="page-rpt" class="page-content hidden space-y-8">
+    <section class="bg-white rounded-3xl border border-slate-200 shadow-sm p-6 md:p-8 space-y-5">
+      <div><h3 class="text-xl font-bold text-slate-900">Muat Naik Rancangan Pengajaran Tahunan</h3><p class="text-sm text-slate-500 mt-1">Muat naik RPT DOCX. Sistem mengekstrak jadual dan mengutamakan tarikh Kumpulan B.</p></div>
+      <form id="form-rpt-upload" class="space-y-4">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div><label class="block text-sm font-semibold mb-1" for="rpt-subject">Subjek</label><select id="rpt-subject" class="w-full border border-slate-200 rounded-xl p-3 bg-slate-50" required><option value="">Pilih subjek</option><option>Bahasa Inggeris</option><option>Reka Bentuk dan Teknologi (RBT)</option></select></div>
+          <div><label class="block text-sm font-semibold mb-1" for="rpt-grade">Tahun</label><select id="rpt-grade" class="w-full border border-slate-200 rounded-xl p-3 bg-slate-50" required><option value="">Pilih tahun</option><option>Tahun 4</option><option>Tahun 5</option><option>Tahun 6</option></select></div>
+        </div>
+        <div><label class="block text-sm font-semibold mb-1" for="rpt-file">Fail RPT (.docx)</label><input id="rpt-file" type="file" accept=".docx" required class="block w-full text-sm border border-slate-200 rounded-xl p-3 bg-slate-50"/><p class="text-xs text-slate-400 mt-1">Nota: Versi awal membaca fail Word DOCX. PDF belum disokong.</p></div>
+        <button class="bg-blue-600 hover:bg-blue-700 text-white font-bold px-6 py-3 rounded-xl" type="submit">📥 Baca & Simpan RPT</button>
+      </form>
+      <p id="rpt-upload-status" class="text-sm text-slate-600" aria-live="polite"></p>
+    </section>
+    <section class="bg-white rounded-3xl border border-slate-200 shadow-sm p-6 md:p-8"><h3 class="text-lg font-bold mb-4">RPT Yang Telah Diproses</h3><div id="rpt-library" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div></section>
+    <section class="bg-blue-50 border border-blue-100 rounded-2xl p-5 text-sm text-blue-900"><strong>Aliran kerja:</strong> Muat naik RPT → semak jadual waktu → semak tajuk, SK dan SP yang dipadankan → jana RPH. Guru perlu menyemak hasil ekstrak sebelum penjanaan.</section>
   </div>
 
   <!-- ==================== 4. HALAMAN JANA RPH ==================== -->
@@ -677,7 +700,9 @@
   </div>
 </div>
 
-  <!-- App JS (Diletakkan di penghujung sekali sebelum </body>) -->
+  <!-- Pembaca fail DOCX RPT -->
+  <script src="https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js"></script>
+  <!-- App JS -->
   <script src="app.js"></script>
 
 </body>

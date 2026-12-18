@@ -101,6 +101,7 @@ function changePage(page) {
     const subtitle = document.querySelector("header p");
 
     const pages = {
+        rpt: { title: "RPT Kumpulan B", subtitle: "Pengurusan RPT dan pemetaan kurikulum" },
         dashboard: { title: "Dashboard", subtitle: "AI RPH Generator" },
         timetable: { title: "Jadual Waktu", subtitle: "Urus jadual pengajaran anda" },
         textbook: { title: "Buku Teks", subtitle: "Muat naik dan analisis buku teks" },
@@ -1382,3 +1383,265 @@ window.viewSavedRPH = viewSavedRPH;
 window.deleteSavedRPH = deleteSavedRPH;
 window.deleteTimetable = deleteTimetable;
 window.deleteTextbook = deleteTextbook;
+
+/* ==========================================================
+   AI RPH GENERATOR v0.4 - RPT KUMPULAN B INTEGRATION
+   Tambahan ini mengekalkan modul asal dan menggantikan aliran
+   semakan sesi serta penjanaan dengan data RPT yang disahkan.
+========================================================== */
+
+const RPT_STORAGE_VERSION = '0.4-rpt';
+
+function initializeRPTModule() {
+    const form = document.getElementById('form-rpt-upload');
+    if (form) form.addEventListener('submit', handleRPTUpload);
+    renderRPTLibrary();
+}
+
+async function handleRPTUpload(e) {
+    e.preventDefault();
+    const file = document.getElementById('rpt-file')?.files?.[0];
+    const subject = document.getElementById('rpt-subject')?.value;
+    const grade = document.getElementById('rpt-grade')?.value;
+    if (!file || !subject || !grade) return alert('Sila pilih subjek, tahun dan fail RPT.');
+    if (!/\.docx$/i.test(file.name)) return alert('Versi pertama modul ini menerima fail DOCX sahaja.');
+    if (!window.mammoth) return alert('Pustaka pembaca DOCX belum berjaya dimuatkan. Semak sambungan internet dan muat semula halaman.');
+
+    const status = document.getElementById('rpt-upload-status');
+    if (status) status.textContent = 'Sedang membaca jadual dan mengekstrak kandungan RPT…';
+    try {
+        const buffer = await file.arrayBuffer();
+        const result = await mammoth.convertToHtml({ arrayBuffer: buffer });
+        const parsed = parseRPTHtml(result.value, { subject, grade, fileName: file.name });
+        if (!parsed.weeks.length) throw new Error('Tiada minggu atau tarikh Kumpulan B dapat dikenal pasti. Pastikan fail mengandungi jadual RPT yang boleh dibaca.');
+        const appData = getAppData();
+        appData.rpts = appData.rpts || [];
+        const id = 'rpt_' + Date.now();
+        appData.rpts.unshift({ id, ...parsed, uploadedAt: new Date().toLocaleString('ms-MY') });
+        saveAppData(appData);
+        e.target.reset();
+        if (status) status.textContent = `Berjaya membaca ${parsed.weeks.length} minggu RPT. Kandungan Kumpulan B sahaja disimpan.`;
+        renderRPTLibrary();
+        showNotification(`RPT berjaya diproses: ${parsed.weeks.length} minggu Kumpulan B.`);
+    } catch (err) {
+        console.error('RPT parse error', err);
+        if (status) status.textContent = 'Gagal membaca RPT: ' + err.message;
+        alert('RPT tidak dapat diproses. ' + err.message);
+    }
+}
+
+function parseRPTHtml(html, meta) {
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    const tables = [...doc.querySelectorAll('table')];
+    const allRows = [];
+    tables.forEach(table => [...table.querySelectorAll('tr')].forEach(tr => {
+        const cells = [...tr.querySelectorAll('th,td')].map(c => cleanRPTText(c.textContent));
+        const text = cleanRPTText(cells.join(' | '));
+        if (text) allRows.push({ cells, text });
+    }));
+    if (!allRows.length) {
+        const lines = (doc.body.textContent || '').split(/\n+/).map(cleanRPTText).filter(Boolean);
+        lines.forEach(text => allRows.push({ cells: [text], text }));
+    }
+
+    const weeks = new Map();
+    let activeWeek = null;
+    let activeGroupBRange = '';
+    let activeGroupBStart = '';
+    let activeGroupBEnd = '';
+    const weekRegex = /(?:week|minggu)\s*(\d{1,2})(?:\s*[-–]\s*(\d{1,2}))?/i;
+    const dateRegex = /(\d{1,2})[./-](\d{1,2})[./-](20\d{2})\s*[-–]\s*(\d{1,2})[./-](\d{1,2})[./-](20\d{2})/;
+
+    allRows.forEach(row => {
+        const t = row.text;
+        const wm = t.match(weekRegex);
+        if (wm) activeWeek = Number(wm[1]);
+        const groupBPos = t.search(/group\s*b|kump(?:ulan)?\s*b/i);
+        const groupBText = groupBPos >= 0 ? t.slice(groupBPos) : '';
+        const dateMatch = groupBText.match(dateRegex);
+        if (dateMatch && groupBPos >= 0) {
+            activeGroupBStart = toISODate(dateMatch[1], dateMatch[2], dateMatch[3]);
+            activeGroupBEnd = toISODate(dateMatch[4], dateMatch[5], dateMatch[6]);
+            activeGroupBRange = `${dateMatch[1].padStart(2,'0')}/${dateMatch[2].padStart(2,'0')}/${dateMatch[3]} – ${dateMatch[4].padStart(2,'0')}/${dateMatch[5].padStart(2,'0')}/${dateMatch[6]}`;
+        }
+        if (!activeWeek && dateMatch) return;
+        if (activeWeek && activeGroupBStart && activeGroupBEnd) {
+            const key = String(activeWeek);
+            if (!weeks.has(key)) weeks.set(key, { week: activeWeek, startDate: activeGroupBStart, endDate: activeGroupBEnd, dateRange: activeGroupBRange, rows: [] });
+            const bucket = weeks.get(key);
+            if (!/group\s*a|kump(?:ulan)?\s*a/i.test(t) || /group\s*b|kump(?:ulan)?\s*b/i.test(t)) {
+                if (!/group\s*a\s*:/i.test(t) && !/kump(?:ulan)?\s*a\s*:/i.test(t)) bucket.rows.push(t);
+                else if (/group\s*b|kump(?:ulan)?\s*b/i.test(t)) bucket.rows.push(t);
+            }
+        }
+    });
+
+    // Jika date dan content disimpan berasingan dalam jadual, kandungan selepas
+    // baris tarikh dikaitkan dengan minggu aktif sehingga minggu berikutnya.
+    const resultWeeks = [...weeks.values()].map(w => {
+        const combined = w.rows.join('\n');
+        const fields = extractRPTFields(combined, meta.subject);
+        return { week: w.week, startDate: w.startDate, endDate: w.endDate, dateRange: w.dateRange, ...fields, raw: combined.slice(0, 12000) };
+    }).filter(w => w.startDate && w.endDate);
+
+    return { subject: meta.subject, grade: meta.grade, fileName: meta.fileName, format: /rbt|reka bentuk/i.test(meta.subject) ? 'RBT' : 'BI', weeks: resultWeeks, parserVersion: RPT_STORAGE_VERSION };
+}
+
+function cleanRPTText(value) { return String(value || '').replace(/\u00a0/g, ' ').replace(/[\t ]+/g, ' ').replace(/\s*\n\s*/g, ' ').trim(); }
+function toISODate(d,m,y) { return `${y}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}`; }
+
+function extractRPTFields(text, subject) {
+    const isRBT = /rbt|reka bentuk/i.test(subject);
+    const lines = text.split(/\n+/).map(cleanRPTText).filter(Boolean);
+    const standards = [];
+    const learning = [];
+    const references = [];
+    let titleParts = [];
+    lines.forEach(line => {
+        if (/\b\d+\.\d+(?:\.\d+)?\b/.test(line)) {
+            const matches = line.match(/\b\d+\.\d+(?:\.\d+)?\b[^|]*/g) || [];
+            matches.forEach(m => {
+                const item = cleanRPTText(m);
+                if (/\b\d+\.\d+\.\d+\b/.test(item)) learning.push(item);
+                else standards.push(item);
+            });
+        }
+        if (/get smart|student.s book|teacher.s book|page\s*\d+|bahan|rujukan/i.test(line)) references.push(line);
+        if (/unit\s*\d+|tema|theme|focus|topic|modul|pembangunan projek|elektromekanikal/i.test(line)) titleParts.push(line);
+    });
+    return {
+        topic: [...new Set(titleParts)].join(' | ').slice(0, 1200),
+        contentStandard: [...new Set(standards)].join('\n').slice(0, 3000),
+        learningStandard: [...new Set(learning)].join('\n').slice(0, 5000),
+        reference: [...new Set(references)].join('\n').slice(0, 1500),
+        standardPerformance: isRBT ? lines.filter(x => /tahap penguasaan|mengenal pasti|menjelaskan|menghasilkan|membina|menilai/i.test(x)).join('\n').slice(0, 2000) : ''
+    };
+}
+
+function renderRPTLibrary() {
+    const el = document.getElementById('rpt-library');
+    if (!el) return;
+    const rpts = getAppData().rpts || [];
+    el.innerHTML = rpts.length ? rpts.map(r => `
+      <article class="border border-slate-200 rounded-2xl p-4 bg-slate-50">
+        <div class="flex flex-wrap justify-between gap-2"><strong class="text-slate-800">${escapeHTML(r.subject)} – ${escapeHTML(r.grade)}</strong><span class="text-xs text-emerald-700 font-bold">${r.weeks.length} minggu Kumpulan B</span></div>
+        <p class="text-xs text-slate-500 mt-1">${escapeHTML(r.fileName)} · ${escapeHTML(r.uploadedAt || '')}</p>
+        <p class="text-xs text-slate-600 mt-2">${r.weeks[0]?.dateRange || ''} hingga ${r.weeks[r.weeks.length-1]?.dateRange || ''}</p>
+        <button type="button" onclick="deleteRPT('${r.id}')" class="mt-3 text-xs text-red-600 font-semibold">Padam RPT</button>
+      </article>`).join('') : '<p class="text-sm text-slate-400">Belum ada RPT dimuat naik.</p>';
+}
+function escapeHTML(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function deleteRPT(id) { if (!confirm('Padam RPT ini?')) return; const d=getAppData(); d.rpts=(d.rpts||[]).filter(x=>x.id!==id); saveAppData(d); renderRPTLibrary(); }
+
+// Override initialize and navigation to include the RPT page.
+const _oldInitializeApp = window.addEventListener;
+document.addEventListener('DOMContentLoaded', () => initializeRPTModule());
+
+// Cari padanan RPT berdasarkan subjek dan tahun/kelas.
+function findRPTForSession(session) {
+    const gradeMatch = String(session.kelas || '').match(/(?:tahun|darjah)\s*(\d)/i);
+    const grade = gradeMatch ? `Tahun ${gradeMatch[1]}` : '';
+    const sub = String(session.subjek || '').toLowerCase();
+    return (getAppData().rpts || []).find(r => {
+        const subject = r.subject.toLowerCase();
+        const sameSubject = (sub.includes('bahasa inggeris') || sub === 'bi' || sub.includes('english')) ? /bahasa inggeris|english|\bbi\b/.test(subject)
+            : (sub.includes('reka bentuk') || sub === 'rbt') ? /rbt|reka bentuk/.test(subject) : subject.includes(sub);
+        return sameSubject && (!grade || r.grade === grade);
+    });
+}
+function getWeekRPT(rpt, date) { return (rpt?.weeks || []).find(w => date >= w.startDate && date <= w.endDate); }
+
+// Semakan jadual: sesi dipadankan dengan RPT Kumpulan B, guru boleh semak/edit tajuk.
+const _legacyHandleCheckSchedule = handleCheckSchedule;
+handleCheckSchedule = function() {
+    const start = document.getElementById('gen-start-date')?.value;
+    const end = document.getElementById('gen-end-date')?.value;
+    if (!start || !end || start > end) return alert('Sila pilih julat tarikh yang sah.');
+    const timetable = getAppData().timetable || [];
+    if (!timetable.length) return alert('Sila daftar jadual waktu terlebih dahulu.');
+    const sessions=[];
+    for (let d=new Date(start+'T00:00:00'); d<=new Date(end+'T00:00:00'); d.setDate(d.getDate()+1)) {
+        const iso=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+        const day=getMalayDayName(iso);
+        timetable.filter(x=>x.hari===day).forEach(x=>sessions.push({date:iso,displayDate:iso.split('-').reverse().join('/'),hari:day,timetableId:x.id,kelas:x.kelas,subjek:x.subjek,masaMula:x.masaMula,masaTamat:x.masaTamat}));
+    }
+    if (!sessions.length) return alert('Tiada sesi kelas ditemui dalam julat tersebut.');
+    const list=document.getElementById('detected-sessions-list');
+    list.innerHTML='';
+    sessions.forEach((s,i)=>{
+        const rpt=findRPTForSession(s); const week=getWeekRPT(rpt,s.date);
+        const card=document.createElement('article'); card.className='session-card bg-slate-50 border border-slate-200 rounded-2xl p-4 md:p-5 space-y-4';
+        Object.entries({index:i,date:s.date,displayDate:s.displayDate,hari:s.hari,kelas:s.kelas,subjek:s.subjek,masa:`${s.masaMula} - ${s.masaTamat}`}).forEach(([k,v])=>card.dataset[k]=v);
+        card.dataset.rptId=rpt?.id||''; card.dataset.rptWeek=week?.week||'';
+        const status = !rpt ? 'RPT belum dimuat naik/padanan subjek tidak ditemui' : !week ? 'Tiada julat Kumpulan B untuk tarikh ini' : `Minggu ${week.week} · ${week.dateRange}`;
+        card.innerHTML=`
+          <div class="flex flex-wrap justify-between gap-2 border-b border-slate-200 pb-3"><div class="flex flex-wrap gap-2"><span class="px-3 py-1 rounded-lg bg-blue-100 text-blue-800 text-xs font-bold">${s.displayDate} (${s.hari})</span><span class="px-3 py-1 rounded-lg bg-amber-100 text-amber-800 text-xs font-bold">${escapeHTML(s.kelas)}</span><span class="px-3 py-1 rounded-lg bg-purple-100 text-purple-800 text-xs font-bold">${escapeHTML(s.subjek)}</span></div><span class="text-xs text-slate-500">${s.masaMula} – ${s.masaTamat}</span></div>
+          <div class="text-xs ${week?'text-emerald-700':'text-amber-700'} font-semibold">${escapeHTML(status)}</div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div><label class="block text-xs font-semibold mb-1">Tajuk / Fokus RPT (boleh disunting)</label><textarea class="session-topic w-full border border-slate-200 rounded-xl p-3 bg-white text-xs" rows="3" placeholder="Masukkan tajuk jika tiada padanan">${escapeHTML(week?.topic || '')}</textarea></div>
+            <div><label class="block text-xs font-semibold mb-1">Learning Standard / Standard Pembelajaran</label><textarea class="session-ls w-full border border-slate-200 rounded-xl p-3 bg-white text-xs" rows="3">${escapeHTML(week?.learningStandard || '')}</textarea></div>
+            <div><label class="block text-xs font-semibold mb-1">Content Standard / Standard Kandungan</label><textarea class="session-cs w-full border border-slate-200 rounded-xl p-3 bg-white text-xs" rows="2">${escapeHTML(week?.contentStandard || '')}</textarea></div>
+            <div><label class="block text-xs font-semibold mb-1">Rujukan / BBM RPT</label><textarea class="session-reference w-full border border-slate-200 rounded-xl p-3 bg-white text-xs" rows="2">${escapeHTML(week?.reference || '')}</textarea></div>
+          </div>
+          <div><label class="block text-xs font-semibold mb-1">Aras Murid</label><select class="session-level border border-slate-200 rounded-xl p-2.5 bg-white text-xs"><option>Sederhana / Pelbagai</option><option>Cemerlang / Tinggi</option><option>Pemulihan / Galakan</option></select></div>`;
+        list.appendChild(card);
+    });
+    document.getElementById('detected-count-badge').textContent=`${sessions.length} Sesi Ditemui`;
+    document.getElementById('step2-container').classList.remove('hidden');
+    showNotification('Sesi jadual dipadankan dengan RPT Kumpulan B. Sila semak setiap kad sebelum menjana.');
+};
+
+// Penjanaan menggunakan data RPT yang guru semak, bukan tajuk rekaan AI.
+const _legacyGenerateBulk = handleGenerateBulkRPH;
+handleGenerateBulkRPH = async function() {
+    const cards=[...document.querySelectorAll('.session-card')];
+    if (!cards.length) return alert('Tiada sesi untuk dijana.');
+    const sessions=[];
+    for (const card of cards) {
+        const topic=card.querySelector('.session-topic')?.value.trim();
+        const ls=card.querySelector('.session-ls')?.value.trim();
+        const cs=card.querySelector('.session-cs')?.value.trim();
+        if (!topic || !ls || !cs) { alert('Lengkapkan tajuk, SK dan SP bagi setiap sesi. Jika RPT tiada maklumat, masukkan maklumat yang telah disahkan guru.'); return; }
+        sessions.push({date:card.dataset.date,displayDate:card.dataset.displayDate,hari:card.dataset.hari,kelas:card.dataset.kelas,subjek:card.dataset.subjek,masa:card.dataset.masa,topic,learningStandard:ls,contentStandard:cs,reference:card.querySelector('.session-reference')?.value||'',level:card.querySelector('.session-level')?.value||'Sederhana / Pelbagai',rptId:card.dataset.rptId,rptWeek:card.dataset.rptWeek});
+    }
+    if (!getActiveApiKey()) { alert('Masukkan Gemini API Key dalam Tetapan terlebih dahulu.'); changePage('settings'); return; }
+    const progress=document.getElementById('rph-progress-container'), status=document.getElementById('rph-progress-status'), count=document.getElementById('rph-progress-count'), bar=document.getElementById('rph-progress-bar'), detail=document.getElementById('rph-progress-detail'), btn=document.getElementById('btn-generate-bulk');
+    progress?.classList.remove('hidden'); if(btn)btn.disabled=true;
+    let completed=0; const data=getAppData(); data.savedRPHs=data.savedRPHs||[];
+    for(let i=0;i<sessions.length;i++){
+        const s=sessions[i]; if(status)status.textContent=`Menjana RPH ${i+1}/${sessions.length}: ${s.kelas} – ${s.subjek}`; if(detail)detail.textContent=`${s.displayDate} · Minggu RPT ${s.rptWeek||'-'}`;
+        try {
+            const g=await generateSingleRPHWithRetry(s);
+            data.savedRPHs.unshift({id:Date.now()+'_'+Math.random().toString(36).slice(2,7),date:s.date,displayDate:s.displayDate,hari:s.hari,kelas:s.kelas,subjek:s.subjek,title:`RPH: ${s.subjek} (${s.kelas})`,meta:`Tarikh: ${s.displayDate} (${s.hari}) | Masa: ${s.masa}`,sub:`Subjek: ${s.subjek} | Kelas: ${s.kelas} | Tajuk: ${s.topic}`,topic:s.topic,contentStandard:s.contentStandard,learningStandard:s.learningStandard,rptReference:s.reference,rptWeek:s.rptWeek,rptId:s.rptId,objectives:g.objectives,emk:g.emk,bbb:g.bbb,induksi:g.induksi,utama:g.utama,penutup:g.penutup,refleksi:'',createdAt:new Date().toLocaleString('ms-MY')});
+            saveAppData(data); completed++;
+        } catch(err){console.error(err);showNotification(`Gagal ${s.kelas} ${s.subjek}: ${err.message}`);}
+        if(count)count.textContent=`${completed} / ${sessions.length} Selesai`; if(bar)bar.style.width=`${Math.round((i+1)/sessions.length*100)}%`;
+        if(i<sessions.length-1)await new Promise(r=>setTimeout(r,1000));
+    }
+    if(status)status.textContent=`Selesai: ${completed}/${sessions.length} RPH berjaya dijana.`; if(detail)detail.textContent='Rekod RPH disimpan bersama maklumat SK, SP dan minggu RPT.'; if(btn)btn.disabled=false; updateDashboardStats(); showNotification(`${completed} RPH berjaya dijana.`);
+};
+
+// Replace Gemini prompt to ground output in exact SK/SP from the approved RPT.
+const _legacyGenerateOne = generateSingleRPHWithRetry;
+generateSingleRPHWithRetry = async function(session, retryCount=0) {
+    const key=getActiveApiKey(); if(!key)throw new Error('Tiada API Key.');
+    const search=((session.subjek||'')+' '+(session.kelas||'')).toLowerCase();
+    const english=/english|inggeris|\bdlp\b|\bbi\b/.test(search);
+    const language=english?'Bahasa Inggeris sepenuhnya':'Bahasa Melayu sepenuhnya (Rumi)';
+    const prompt=`Anda pakar pedagogi KPM Malaysia. Hasilkan RPH berdasarkan data RPT yang telah disemak guru. Jangan cipta, ubah atau tambah kod standard.
+Tarikh: ${session.displayDate} (${session.hari})\nMasa/Kelas: ${session.masa} | ${session.kelas}\nSubjek: ${session.subjek}\nMinggu RPT Kumpulan B: ${session.rptWeek||'-'}\nTajuk/Fokus: ${session.topic}\nCONTENT/STANDARD KANDUNGAN: ${session.contentStandard}\nLEARNING/STANDARD PEMBELAJARAN: ${session.learningStandard}\nRujukan/BBM RPT: ${session.reference||'-'}\nAras murid: ${session.level}\n\nSyarat: Bahasa ${language}. Objektif mesti boleh diukur dan selari terus dengan SP. Aktiviti PdP mesti mengajar kemahiran/pengetahuan dalam SP. Aktiviti utama 3-4 langkah padat. Jangan reka kod SK/SP. Refleksi biarkan kosong untuk diisi guru. Pulangkan JSON sahaja dengan keys objectives, emk, bbb, induksi, utama, penutup, refleksi.`;
+    const models=['gemini-2.5-flash','gemini-2.0-flash','gemini-1.5-flash-latest']; let last='';
+    for(const model of models){try{
+        const res=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${key}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{responseMimeType:'application/json'}})});
+        if(res.status===429){rotateToNextApiKey();if(retryCount<3){await new Promise(r=>setTimeout(r,1800));return generateSingleRPHWithRetry(session,retryCount+1);}}
+        if(!res.ok){const e=await res.json().catch(()=>({}));last=e.error?.message||`Status ${res.status}`;continue;}
+        const d=await res.json();const raw=(d.candidates?.[0]?.content?.parts||[]).map(p=>p.text||'').join('').replace(/```json|```/g,'').trim();const j=JSON.parse(raw);
+        return {objectives:formatAiField(j.objectives),emk:formatAiField(j.emk),bbb:formatAiField(j.bbb),induksi:formatAiField(j.induksi),utama:formatAiField(j.utama),penutup:formatAiField(j.penutup),refleksi:''};
+    }catch(e){last=e.message;}}
+    throw new Error(last||'Gemini gagal menjana RPH.');
+};
+
+// Extend page title mapping and make new functions available to inline handlers.
+const _oldChangePage = changePage;
+changePage = function(page) { _oldChangePage(page); if(page==='rpt')renderRPTLibrary(); };
+window.changePage=changePage; window.handleCheckSchedule=handleCheckSchedule; window.handleGenerateBulkRPH=handleGenerateBulkRPH; window.deleteRPT=deleteRPT;

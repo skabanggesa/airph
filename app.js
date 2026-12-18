@@ -945,10 +945,8 @@ PERATURAN UTAMA:
 `;
 
     const modelsToTry = [
-        "gemini-1.5-flash-latest",
-        "gemini-1.5-flash-8b",
-        "gemini-2.0-flash",
-        "gemini-2.5-flash"
+        "gemini-3.8-flash",
+        "gemini-3.5-flash-lite"
     ];
 
     let lastErrorMsg = "";
@@ -1154,66 +1152,82 @@ function filterAndPreviewRPH() {
 function openAutoRefleksiModal() {
   const appData = getAppData();
   const allRPH = appData.savedRPHs || [];
-
   const startDate = document.getElementById('print-start-date')?.value;
   const endDate = document.getElementById('print-end-date')?.value;
 
-  const filteredRPH = allRPH.filter(item => {
-    const inDateRange = (startDate && endDate) 
-      ? (item.date >= startDate && item.date <= endDate) 
+  const pending = allRPH.filter(item => {
+    const inDateRange = (startDate && endDate)
+      ? (item.date >= startDate && item.date <= endDate)
       : true;
-
-    const text = item.refleksi || '';
-    const isStillTemplate = !text || 
-                            text.trim() === '' || 
-                            text.trim() === '-' ||
-                            text.includes('[') || 
-                            text.includes(']') ||
-                            text.includes('_');
-
-    return inDateRange && isStillTemplate;
+    const text = String(item.refleksi || '').trim();
+    const isTemplate = !text || text === '-' || /\[[^\]]*\]|____|out of/i.test(text);
+    return inDateRange && isTemplate;
   });
 
   const container = document.getElementById('class-student-inputs');
   if (!container) return;
   container.innerHTML = '';
 
-  if (filteredRPH.length === 0) {
+  if (!pending.length) {
     container.innerHTML = `
       <div class="text-center py-6">
-        <p class="text-sm font-semibold text-slate-700">🎉 Semua RPH Sudah Dijana Refleksi!</p>
-        <p class="text-xs text-slate-400 mt-1">Tiada RPH ber-templat [ ... ] ditemui untuk julat tarikh yang dipilih.</p>
-      </div>
-    `;
+        <p class="text-sm font-semibold text-emerald-700">🎉 Semua RPH dalam julat ini sudah mempunyai refleksi.</p>
+        <p class="text-xs text-slate-500 mt-1">Tiada refleksi kosong atau templat ditemui.</p>
+      </div>`;
     document.getElementById('modal-auto-refleksi')?.classList.remove('hidden');
     return;
   }
 
   const savedCounts = JSON.parse(localStorage.getItem('classStudentCounts') || '{}');
+  const seenClasses = new Set();
+  pending.forEach((rph, index) => {
+    const kelas = String(rph.kelas || rph.class || 'Kelas tidak dikenal pasti').trim();
+    const subjek = String(rph.subjek || rph.subject || 'Mata pelajaran').trim();
+    const key = kelas.toLowerCase();
+    const saved = savedCounts[key] || {};
+    const total = Number(saved.total) || '';
+    const isFirstClassRecord = !seenClasses.has(key);
+    seenClasses.add(key);
+    const dateLabel = rph.displayDate || rph.date || '-';
+    const id = String(rph.id || `pending-${index}`);
+    const totalField = total
+      ? `<div class="rounded-xl bg-emerald-50 border border-emerald-100 p-3"><p class="text-[11px] text-emerald-700 font-semibold">Jumlah murid kelas</p><p class="text-lg font-bold text-emerald-800">${total} orang</p><p class="text-[10px] text-emerald-600">Disimpan untuk kelas ini</p></div>`
+      : isFirstClassRecord
+        ? `<label class="text-xs font-semibold text-slate-600">Jumlah murid kelas <span class="text-rose-500">(tetapkan sekali)</span><input type="number" min="1" max="100" placeholder="Contoh: 19" class="reflection-total mt-1 w-full border border-slate-300 rounded-xl p-2.5 text-sm" /></label>`
+        : `<div class="rounded-xl bg-sky-50 border border-sky-100 p-3"><p class="text-[11px] text-sky-700 font-semibold">Jumlah murid kelas</p><p class="text-sm text-sky-800">Diambil daripada rekod sesi pertama kelas ini.</p></div>`;
 
-  filteredRPH.forEach((rph, index) => {
-    const className = rph.sub || rph.class || rph.subject || rph.title || `RPH #${index + 1}`;
-    const metaInfo = rph.meta || `Tarikh: ${rph.date || '-'}`;
-    
-    const defaultCount = savedCounts[className] || 20;
-    const rphId = rph.id || index;
-
-    container.innerHTML += `
-      <div class="flex items-center justify-between gap-3 bg-slate-50 p-3.5 rounded-2xl border border-slate-200">
-        <div class="flex-1 min-w-0 pr-2">
-          <p class="font-bold text-slate-800 text-sm truncate">📚 ${className}</p>
-          <p class="text-xs text-slate-500 truncate mt-0.5">${metaInfo}</p>
+    container.insertAdjacentHTML('beforeend', `
+      <section class="reflection-record rounded-2xl border border-slate-200 bg-white p-4 space-y-3"
+        data-id="${escapeHTML(id)}" data-class-key="${escapeHTML(key)}"
+        data-class="${escapeHTML(kelas)}" data-subject="${escapeHTML(subjek)}">
+        <div class="flex flex-wrap justify-between gap-2">
+          <div><p class="font-bold text-sm text-slate-800">${escapeHTML(kelas)} · ${escapeHTML(subjek)}</p>
+          <p class="text-xs text-slate-500 mt-1">📅 ${escapeHTML(dateLabel)} ${rph.rptWeek ? `· RPT Minggu ${escapeHTML(rph.rptWeek)}` : ''}</p></div>
+          <span class="text-xs rounded-full bg-amber-50 text-amber-700 px-2.5 py-1 h-fit">Perlu refleksi</span>
         </div>
-        <div class="flex items-center gap-2">
-          <input type="number" min="1" max="60" value="${defaultCount}" 
-            data-id="${rphId}"
-            data-index="${index}" 
-            data-class="${className}" 
-            class="class-student-count w-20 border border-slate-300 rounded-xl p-2 text-center text-sm font-bold bg-white focus:ring-2 focus:ring-amber-500 outline-none" />
-          <span class="text-xs font-semibold text-slate-500">murid</span>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          ${totalField}
+          <label class="text-xs font-semibold text-slate-600">Murid hadir
+            <input type="number" min="0" max="100" placeholder="Contoh: 18"
+              class="reflection-present mt-1 w-full border border-slate-300 rounded-xl p-2.5 text-sm" />
+          </label>
+          <label class="text-xs font-semibold text-slate-600">Mencapai objektif
+            <input type="number" min="0" max="100" placeholder="Contoh: 12"
+              class="reflection-achieved mt-1 w-full border border-slate-300 rounded-xl p-2.5 text-sm" />
+          </label>
         </div>
-      </div>
-    `;
+        <label class="block text-xs font-semibold text-slate-700">Gaya refleksi
+          <select class="reflection-style mt-1 w-full border border-violet-200 bg-violet-50 rounded-xl p-2.5 text-sm focus:ring-2 focus:ring-violet-300">
+            <option value="ringkas">Ringkas dan Profesional</option>
+            <option value="formal">Formal dan Akademik</option>
+            <option value="pencapaian">Berfokus kepada Pencapaian</option>
+            <option value="pemulihan">Berfokus kepada Pemulihan</option>
+            <option value="pengayaan">Berfokus kepada Pengayaan</option>
+            <option value="terperinci">Refleksi Terperinci</option>
+          </select>
+        </label>
+        <p class="text-[11px] text-slate-500">Jumlah murid ditetapkan sekali bagi setiap kelas. Kehadiran dan pencapaian diisi mengikut sesi. Pilihan gaya boleh berbeza bagi setiap RPH.</p>
+      </section>`);
   });
 
   document.getElementById('modal-auto-refleksi')?.classList.remove('hidden');
@@ -1223,96 +1237,151 @@ function closeAutoRefleksiModal() {
   document.getElementById('modal-auto-refleksi')?.classList.add('hidden');
 }
 
+function buildTeacherSelectedReflection({ style, language, total, present, achieved, notAchieved, absent }) {
+    const isJawi = language === 'jawi';
+    const isEnglish = language === 'english';
+    const absentEn = absent ? ` ${absent} student${absent === 1 ? '' : 's'} were absent.` : '';
+    const absentMs = absent ? ` ${absent} orang murid tidak hadir.` : '';
+    const absentJawi = absent ? ` ${absent} اورڠ موريد تيدق حاضير.` : '';
+    const achievedPct = present ? Math.round((achieved / present) * 100) : 0;
+
+    if (isJawi) {
+        const a = `${achieved} درڤد ${present} اورڠ موريد يڠ حاضير تله منچڤاي اوبجيکتيف ڤمبلاجرن.`;
+        const n = `${notAchieved} اورڠ موريد بلوم منچڤاي اوبجيکتيف ڤمبلاجرن.`;
+        const actions = `بيمبيڠن دان لاتيهن ڤموليهـن اكن دبرکن کڤد موريد يڠ ممرلوکن.`;
+        const enrichment = `اکتيۏيتي ڤڠاياءن اكن ديرانچڠ اونتوق موريد يڠ تله مڠواساءي.`;
+        const variants = {
+            ringkas: `${a} ${notAchieved ? n+' '+actions : enrichment}`,
+            formal: `برساسرکن ڤنيلاءين ڤمبلاجرن، ${a.toLowerCase()} ${notAchieved ? n+' '+actions : enrichment}`,
+            pencapaian: `${a} کباڽقن موريد تله منونجوقکن ڤڠواساءن يڠ دکهنداکي.` ,
+            pemulihan: `${n} ${actions}`,
+            pengayaan: `${achieved} اورڠ موريد تله منچڤاي اوبجيکتيف. ${enrichment}`,
+            terperinci: `${a} ${notAchieved ? n+' '+actions : enrichment} ڤڠاجرن سوسولن اكن دسسوايکن دڠن کڤرلوان موريد.`
+        };
+        return (variants[style] || variants.ringkas) + absentJawi;
+    }
+
+    if (isEnglish) {
+        const achievement = `${achieved} out of ${present} students present achieved the learning objectives.`;
+        const support = `${notAchieved} student${notAchieved === 1 ? '' : 's'} have not yet achieved the objectives.`;
+        const remedial = `They will be given focused guidance and suitable remedial activities.`;
+        const enrichment = `Enrichment activities will be planned for students who have achieved the objectives.`;
+        const variants = {
+            ringkas: `${achievement} ${notAchieved ? support+' '+remedial : enrichment}`,
+            formal: `Based on the lesson assessment, ${achievement.toLowerCase()} ${notAchieved ? support+' Appropriate follow-up support will be provided.' : enrichment}`,
+            pencapaian: `${achievement} This represents ${achievedPct}% of the students present. ${notAchieved ? 'Further support will be arranged for the remaining students.' : enrichment}`,
+            pemulihan: `${support} ${remedial}`,
+            pengayaan: `${achievement} ${enrichment}`,
+            terperinci: `${achievement} ${notAchieved ? support+' '+remedial : 'All students present achieved the intended outcomes.'} ${enrichment}`
+        };
+        return (variants[style] || variants.ringkas) + absentEn;
+    }
+
+    const achievement = `${achieved} daripada ${present} orang murid yang hadir telah mencapai objektif pembelajaran.`;
+    const support = `${notAchieved} orang murid masih belum mencapai objektif pembelajaran.`;
+    const remedial = `Mereka akan diberikan bimbingan berfokus dan aktiviti pemulihan yang bersesuaian.`;
+    const enrichment = `Aktiviti pengayaan akan dirancang untuk mengukuhkan penguasaan murid.`;
+    const variants = {
+        ringkas: `${achievement} ${notAchieved ? support+' '+remedial : enrichment}`,
+        formal: `Berdasarkan penilaian PdP, ${achievement.charAt(0).toLowerCase()+achievement.slice(1)} ${notAchieved ? 'Tindakan susulan akan diberikan kepada murid yang masih belum menguasai.' : enrichment}`,
+        pencapaian: `${achievement} Kadar pencapaian ialah ${achievedPct}% daripada murid yang hadir. ${notAchieved ? 'Murid lain akan dibimbing dalam sesi seterusnya.' : enrichment}`,
+        pemulihan: `${support} ${remedial}`,
+        pengayaan: `${achievement} ${enrichment}`,
+        terperinci: `${achievement} ${notAchieved ? support+' '+remedial : 'Kesemua murid yang hadir telah mencapai objektif pembelajaran.'} ${enrichment}`
+    };
+    return (variants[style] || variants.ringkas) + absentMs;
+}
+
 function applyAutoReflections() {
     const startDate = document.getElementById('print-start-date')?.value;
     const endDate = document.getElementById('print-end-date')?.value;
-
     if (!startDate || !endDate) {
-        alert("Sila pilih Tarikh Mula dan Tarikh Akhir pada borang carian terlebih dahulu!");
+        alert('Sila pilih Tarikh Mula dan Tarikh Akhir pada borang carian terlebih dahulu!');
         closeAutoRefleksiModal();
         return;
     }
 
-    const inputs = document.querySelectorAll('.class-student-count');
-    const classStudentCounts = {};
-    
-    inputs.forEach(input => {
-        classStudentCounts[input.dataset.class] = parseInt(input.value) || 20;
-    });
+    const records = [...document.querySelectorAll('#class-student-inputs .reflection-record')];
+    if (!records.length) {
+        alert('Tiada RPH yang memerlukan refleksi.');
+        return;
+    }
 
-    localStorage.setItem('classStudentCounts', JSON.stringify(classStudentCounts));
+    // Sahkan semua input dahulu supaya tiada rekod disimpan separuh jalan.
+    const entries = [];
+    const savedCountsForValidation = JSON.parse(localStorage.getItem('classStudentCounts') || '{}');
+    const totalsByClass = {};
+    // Baca jumlah murid sekali sahaja bagi setiap kelas; sesi berikutnya berkongsi nilai yang sama.
+    for (const card of records) {
+        const key = card.dataset.classKey;
+        const totalInput = card.querySelector('.reflection-total');
+        if (totalInput && totalInput.value.trim() !== '') totalsByClass[key] = Number(totalInput.value);
+        else if (savedCountsForValidation[key]?.total) totalsByClass[key] = Number(savedCountsForValidation[key].total);
+    }
+    for (const card of records) {
+        const total = totalsByClass[card.dataset.classKey];
+        const presentInput = card.querySelector('.reflection-present');
+        const achievedInput = card.querySelector('.reflection-achieved');
+        const present = presentInput && presentInput.value.trim() !== '' ? Number(presentInput.value) : NaN;
+        const achieved = achievedInput && achievedInput.value.trim() !== '' ? Number(achievedInput.value) : NaN;
+        if (!Number.isInteger(total) || total < 1 || total > 100 ||
+            !Number.isInteger(present) || present < 0 || present > total ||
+            !Number.isInteger(achieved) || achieved < 0 || achieved > present) {
+            alert(`Sila semak bilangan murid bagi ${card.dataset.class} – ${card.dataset.subject}.\n\nJumlah murid kelas ditetapkan sekali; hadir mesti antara 0 hingga jumlah murid; mencapai objektif mesti antara 0 hingga bilangan hadir.`);
+            return;
+        }
+        entries.push({
+            id: card.dataset.id,
+            classKey: card.dataset.classKey,
+            kelas: card.dataset.class,
+            subjek: card.dataset.subject,
+            total, present, achieved,
+            notAchieved: present - achieved,
+            absent: total - present
+        });
+    }
 
     const appData = getAppData();
-    let allRPH = appData.savedRPHs || [];
+    const allRPH = appData.savedRPHs || [];
+    const savedCounts = JSON.parse(localStorage.getItem('classStudentCounts') || '{}');
     let updatedCount = 0;
 
-    allRPH.forEach(rph => {
-        if (rph.date >= startDate && rph.date <= endDate) {
-            const currentRefleksi = rph.refleksi || '';
-            const isRefleksiKosong = 
-                !rph.refleksi || 
-                currentRefleksi.trim() === '' || 
-                currentRefleksi === '-' || 
-                currentRefleksi.includes('____') || 
-                currentRefleksi.includes('[') ||
-                currentRefleksi.includes('out of');
+    entries.forEach(entry => {
+        const rph = allRPH.find(item => String(item.id) === entry.id);
+        if (!rph) return;
+        const subjectText = String(rph.subjek || rph.subject || entry.subjek).toLowerCase();
+        const isEnglish = /english|bahasa inggeris|\bbi\b|\bdlp\b|mathematics|matematik|science|sains/.test(subjectText);
+        const isJawi = /pendidikan islam|\bpai\b|bahasa arab|\bba\b|tasmik|jawi|ulum|quran/.test(subjectText);
+        const { total, present, achieved, notAchieved, absent } = entry;
+        const card = records.find(el => el.dataset.id === entry.id);
+        const selectedStyle = card?.querySelector('.reflection-style')?.value || 'ringkas';
+        const language = isJawi ? 'jawi' : (isEnglish ? 'english' : 'malay');
+        rph.refleksi = buildTeacherSelectedReflection({ style: selectedStyle, language, total, present, achieved, notAchieved, absent });
 
-            if (isRefleksiKosong) {
-                const className = rph.sub || rph.class || rph.subject || rph.title || 'Kelas Umum';
-                const total = classStudentCounts[className] || 20;
-                
-                const minAchieved = Math.ceil(total * 0.75); 
-                const achieved = Math.floor(Math.random() * (total - minAchieved + 1)) + minAchieved;
-                const notAchieved = total - achieved;
-
-// --- 🔍 SISTEM PENGESANAN BAHASA PINTAR (VERSI REGEX) ---
-const stringPencarian = (className + " " + (rph.subject || "")).toLowerCase();
-
-// 1. Kesan Subjek Inggeris & DLP (Semua MT & SN adalah DLP)
-// \b memastikan shortform bi, mt, dan sn mesti berdiri sendiri.
-const isEnglish = /english|dlp|mathematics|science|matematik|sains|\bbi\b|\bmt\b|\bsn\b/.test(stringPencarian);
-
-// 2. Kesan Subjek Agama / Jawi
-// \b memastikan 'pai' dan 'ba' mesti berdiri sendiri, tidak akan mengganggu perkataan 'mencapai' atau 'baca'.
-const isJawi = /pendidikan islam|\bpai\b|bahasa arab|\bba\b|tasmik|jawi|\bulum\b|quran/.test(stringPencarian);
-
-                // --- ✍️ MASUKKAN TEKS REFLEKSI MENGIKUT BAHASA ---
-                if (isJawi) {
-                    // TULISAN JAWI
-                    if (notAchieved === 0) {
-                        rph.refleksi = `كسموا ${total} اورڠ موريد برجاي منچڤاي اوبجيکتيف ڤمبلاجرن ڤد هاري اين. لاتيهن ڤڠاياءن تله دبريکن.`;
-                    } else {
-                        rph.refleksi = `سراماي ${achieved} درڤد ${total} اورڠ موريد تله برجاي منچڤاي اوبجيکتيف ڤمبلاجرن دان دبريکن لاتيهن ڤڠوکوهن. ${notAchieved} اورڠ موريد يڠ بلوم مڠواساءي تله دبريکن بيمبيڠن سوسولن.`;
-                    }
-                } else if (isEnglish) {
-                    // BAHASA INGGERIS (ENGLISH / DLP)
-                    if (notAchieved === 0) {
-                        rph.refleksi = `All ${total} students successfully achieved the learning objectives today. Enrichment activities were provided.`;
-                    } else {
-                        rph.refleksi = `${achieved} out of ${total} students achieved the learning objectives and were given reinforcement exercises. ${notAchieved} students who needed extra guidance were given remedial exercises.`;
-                    }
-                } else {
-                    // BAHASA MELAYU RUMI (LALAI / DEFAULT)
-                    if (notAchieved === 0) {
-                        rph.refleksi = `Kesemua ${total} orang murid berjaya mencapai objektif pembelajaran pada hari ini. Latihan pengayaan telah diberikan.`;
-                    } else {
-                        rph.refleksi = `Seramai ${achieved} daripada ${total} orang murid telah berjaya mencapai objektif pembelajaran dan diberikan latihan pengukuhan. ${notAchieved} orang murid yang belum menguasai telah diberikan bimbingan susulan.`;
-                    }
-                }
-                updatedCount++;
-            }
-        }
+        rph.refleksiData = {
+            jumlahMurid: total,
+            hadir: present,
+            tidakHadir: absent,
+            mencapaiObjektif: achieved,
+            belumMencapaiObjektif: notAchieved,
+            gayaRefleksi: selectedStyle,
+            disahkanGuru: true,
+            updatedAt: new Date().toISOString()
+        };
+        savedCounts[entry.classKey] = { total };
+        updatedCount++;
     });
 
+    if (!updatedCount) {
+        alert('Tiada rekod RPH yang dapat dikemas kini. Sila muat semula senarai dan cuba lagi.');
+        return;
+    }
+
+    localStorage.setItem('classStudentCounts', JSON.stringify(savedCounts));
     saveAppData(appData);
     closeAutoRefleksiModal();
-
-    if (updatedCount > 0) {
-        alert(`⚡ Berjaya mengisi refleksi automatik (Sokongan Pelbagai Bahasa & Jawi) untuk ${updatedCount} rekod RPH!`);
-        filterAndPreviewRPH();
-    } else {
-        alert("⚠️ Tiada RPH dijumpai dalam julat tarikh tersebut.");
-    }
+    alert(`Berjaya menyimpan refleksi berdasarkan data yang disahkan guru untuk ${updatedCount} rekod RPH.`);
+    filterAndPreviewRPH();
 }
 
 function cetakDokumenRPH() {
@@ -1625,7 +1694,7 @@ function renderRPTLibrary() {
         <p class="text-xs text-slate-600 mt-1">${r.weeks.reduce((n,w)=>n+(Array.isArray(w.lessons)?w.lessons.length:0),0)} lesson disimpan dalam ${r.weeks.length} minggu.</p>
         <details class="mt-3 text-xs text-slate-600">
           <summary class="cursor-pointer font-semibold text-blue-700">Lihat pecahan minggu dan semua lesson</summary>
-          <ol class="mt-2 space-y-3 list-decimal pl-5">${r.weeks.map(w => `<li><div class="font-semibold text-slate-700">Minggu ${w.week}: ${escapeHTML(w.dateRange || '')}</div>${Array.isArray(w.lessons) && w.lessons.length ? `<ol class="mt-1 ml-4 list-disc space-y-1">${w.lessons.map((lesson,i)=>`<li>${escapeHTML(lesson.title || `Lesson ${i+1}`)}${lesson.contentStandard ? `<div class="text-slate-500 mt-0.5">SK: ${escapeHTML(lesson.contentStandard)}</div>` : `<div class="text-amber-700">SK: Tidak dinyatakan dalam RPT</div>`}${lesson.learningStandard ? `<div class="text-slate-500">SP: ${escapeHTML(lesson.learningStandard)}</div>` : `<div class="text-amber-700">SP: Tidak dinyatakan dalam RPT</div>`}</li>`).join('')}</ol>` : `<div class="mt-1 text-amber-700">Tiada lesson direkodkan.</div>`}</li>`).join('')}</ol>
+          <ol class="mt-2 space-y-3 list-decimal pl-5">${r.weeks.map(w => `<li><div class="font-semibold text-slate-700">Minggu ${w.week}: ${escapeHTML(w.dateRange || '')}</div>${Array.isArray(w.lessons) && w.lessons.length ? `<ol class="mt-1 ml-4 list-disc space-y-1">${w.lessons.map((lesson,i)=>`<li>${escapeHTML(lesson.title || `Lesson ${i+1}`)}${/language\s*awareness/i.test(lesson.title || '') ? `<div class="text-indigo-700 mt-0.5">SK: Tidak berkenaan — slot Language Awareness</div><div class="text-indigo-700">SP: Tidak berkenaan — slot Language Awareness</div>` : lesson.contentStandard ? `<div class="text-slate-500 mt-0.5">SK: ${escapeHTML(lesson.contentStandard)}</div>` : `<div class="text-amber-700">SK: Tidak dinyatakan dalam RPT</div>`}${/language\s*awareness/i.test(lesson.title || '') ? '' : lesson.learningStandard ? `<div class="text-slate-500">SP: ${escapeHTML(lesson.learningStandard)}</div>` : `<div class="text-amber-700">SP: Tidak dinyatakan dalam RPT</div>`}</li>`).join('')}</ol>` : `<div class="mt-1 text-amber-700">Tiada lesson direkodkan.</div>`}</li>`).join('')}</ol>
         </details>
         <button type="button" onclick="deleteRPT('${r.id}')" class="mt-3 text-xs text-red-600 font-semibold">Padam RPT</button>
       </article>`).join('') : '<p class="text-sm text-slate-400">Belum ada RPT dimuat naik.</p>';
@@ -1639,14 +1708,15 @@ document.addEventListener('DOMContentLoaded', () => initializeRPTModule());
 
 // Cari padanan RPT berdasarkan subjek dan tahun/kelas.
 function findRPTForSession(session) {
-    const gradeMatch = String(session.kelas || '').match(/(?:tahun|darjah)\s*(\d)/i);
-    const grade = gradeMatch ? `Tahun ${gradeMatch[1]}` : '';
+    const grade = getSessionYear(session);
+
     const sub = String(session.subjek || '').toLowerCase();
     return (getAppData().rpts || []).find(r => {
         const subject = r.subject.toLowerCase();
         const sameSubject = (sub.includes('bahasa inggeris') || sub === 'bi' || sub.includes('english')) ? /bahasa inggeris|english|\bbi\b/.test(subject)
             : (sub.includes('reka bentuk') || sub === 'rbt') ? /rbt|reka bentuk/.test(subject) : subject.includes(sub);
-        return sameSubject && (!grade || r.grade === grade);
+        const rptGradeMatch = String(r.grade || '').match(/[1-6]/);
+        return sameSubject && (!grade || (rptGradeMatch && rptGradeMatch[0] === grade));
     });
 }
 function getWeekRPT(rpt, date) { return (rpt?.weeks || []).find(w => date >= w.startDate && date <= w.endDate); }
@@ -1664,11 +1734,36 @@ const LA_SYLLABUS = {
   }
 };
 function getSessionYear(session) {
-  const m = String(session.kelas || '').match(/(?:tahun|darjah)\s*(\d)/i);
-  return m ? m[1] : '';
+  const raw = String(session?.kelas || '').trim();
+  // Terima format: Tahun 4, Darjah 5, T4, 4 Bestari, 5A, 6 Amanah.
+  // Elakkan mengambil nombor rawak di tengah nama kelas.
+  const patterns = [
+    /\b(?:tahun|darjah|year|grade|t)\s*([1-6])\b/i,
+    /^\s*([1-6])\s*(?:[A-Z]|[-/ ]|$)/i,
+    /^\s*([1-6])\s*$/
+  ];
+  for (const pattern of patterns) {
+    const match = raw.match(pattern);
+    if (match) return match[1];
+  }
+  return '';
 }
-function isLanguageAwarenessSession(week) {
-  return /language\s*awareness/i.test([week?.topic, week?.contentStandard, week?.learningStandard].filter(Boolean).join(' '));
+function getRPTLessonForDate(week, isoDate) {
+  const lessons = Array.isArray(week?.lessons) ? week.lessons : [];
+  if (!lessons.length || !isoDate) return null;
+  // Dalam RPT BI, lesson disusun mengikut hari persekolahan Isnin hingga Jumaat.
+  const day = new Date(`${isoDate}T00:00:00`).getDay();
+  const index = day >= 1 && day <= 5 ? day - 1 : -1;
+  return index >= 0 ? (lessons[index] || null) : null;
+}
+function isLanguageAwarenessSession(lesson) {
+  const source = [lesson?.title, lesson?.topic, lesson?.focus, lesson?.contentStandard, lesson?.learningStandard, lesson?.reference]
+    .filter(Boolean).join(' ');
+  return /language\s*awareness/i.test(source);
+}
+function getRPTLessonTitle(lesson, week) {
+  const raw = String(lesson?.title || '').replace(/\s+/g, ' ').trim();
+  return raw || String(week?.topic || '').split('\n').filter(Boolean)[0] || '';
 }
 
 // Semakan jadual: sesi dipadankan dengan RPT Kumpulan B, guru boleh semak/edit tajuk.
@@ -1689,20 +1784,20 @@ handleCheckSchedule = function() {
     const list=document.getElementById('detected-sessions-list');
     list.innerHTML='';
     sessions.forEach((s,i)=>{
-        const rpt=findRPTForSession(s); const week=getWeekRPT(rpt,s.date);
+        const rpt=findRPTForSession(s); const week=getWeekRPT(rpt,s.date); const rptLesson=getRPTLessonForDate(week,s.date);
         const card=document.createElement('article'); card.className='session-card bg-slate-50 border border-slate-200 rounded-2xl p-4 md:p-5 space-y-4';
         Object.entries({index:i,date:s.date,displayDate:s.displayDate,hari:s.hari,kelas:s.kelas,subjek:s.subjek,masa:`${s.masaMula} - ${s.masaTamat}`}).forEach(([k,v])=>card.dataset[k]=v);
         card.dataset.rptId=rpt?.id||''; card.dataset.rptWeek=week?.week||'';
-        const la=isLanguageAwarenessSession(week); const year=getSessionYear(s); const laRef=LA_SYLLABUS[year]; card.dataset.languageAwareness=la?'1':'0'; card.dataset.grade=year;
+        const la=isLanguageAwarenessSession(rptLesson); const year=getSessionYear(s); const laRef=LA_SYLLABUS[year]; card.dataset.languageAwareness=la?'1':'0'; card.dataset.grade=year;
         const status = !rpt ? 'RPT belum dimuat naik/padanan subjek tidak ditemui' : !week ? 'Tiada julat Kumpulan B untuk tarikh ini' : `Minggu ${week.week} · ${week.dateRange}`;
         card.innerHTML=`
           <div class="flex flex-wrap justify-between gap-2 border-b border-slate-200 pb-3"><div class="flex flex-wrap gap-2"><span class="px-3 py-1 rounded-lg bg-blue-100 text-blue-800 text-xs font-bold">${s.displayDate} (${s.hari})</span><span class="px-3 py-1 rounded-lg bg-amber-100 text-amber-800 text-xs font-bold">${escapeHTML(s.kelas)}</span><span class="px-3 py-1 rounded-lg bg-purple-100 text-purple-800 text-xs font-bold">${escapeHTML(s.subjek)}</span></div><span class="text-xs text-slate-500">${s.masaMula} – ${s.masaTamat}</span></div>
           <div class="text-xs ${week?'text-emerald-700':'text-amber-700'} font-semibold">${escapeHTML(status)}</div>
           <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-            <div><label class="block text-xs font-semibold mb-1">Tajuk / Fokus RPT (boleh disunting)</label><textarea class="session-topic w-full border border-slate-200 rounded-xl p-3 bg-white text-xs" rows="3" placeholder="Masukkan tajuk jika tiada padanan">${escapeHTML(week?.topic || '')}</textarea></div>
-            <div><label class="block text-xs font-semibold mb-1">Learning Standard / Standard Pembelajaran</label><textarea class="session-ls w-full border border-slate-200 rounded-xl p-3 bg-white text-xs" rows="3" placeholder="${la?'Tidak berkenaan jika slot Language Awareness dan tiada kemahiran utama dipilih':'Masukkan SP'}">${escapeHTML(week?.learningStandard || '')}</textarea></div>
-            <div><label class="block text-xs font-semibold mb-1">Content Standard / Standard Kandungan</label><textarea class="session-cs w-full border border-slate-200 rounded-xl p-3 bg-white text-xs" rows="2" placeholder="${la?'Tidak berkenaan jika slot Language Awareness dan tiada kemahiran utama dipilih':'Masukkan SK'}">${escapeHTML(week?.contentStandard || '')}</textarea></div>
-            <div><label class="block text-xs font-semibold mb-1">Rujukan / BBM RPT</label><textarea class="session-reference w-full border border-slate-200 rounded-xl p-3 bg-white text-xs" rows="2">${escapeHTML(week?.reference || '')}</textarea></div>
+            <div><label class="block text-xs font-semibold mb-1">Tajuk / Fokus RPT (boleh disunting)</label><textarea class="session-topic w-full border border-slate-200 rounded-xl p-3 bg-white text-xs" rows="3" placeholder="Masukkan tajuk jika tiada padanan">${escapeHTML(getRPTLessonTitle(rptLesson, week))}</textarea></div>
+            <div><label class="block text-xs font-semibold mb-1">Learning Standard / Standard Pembelajaran</label><textarea class="session-ls w-full border border-slate-200 rounded-xl p-3 bg-white text-xs" rows="3" placeholder="${la?'Tidak berkenaan jika slot Language Awareness dan tiada kemahiran utama dipilih':'Masukkan SP'}">${escapeHTML(rptLesson?.learningStandard || '')}</textarea></div>
+            <div><label class="block text-xs font-semibold mb-1">Content Standard / Standard Kandungan</label><textarea class="session-cs w-full border border-slate-200 rounded-xl p-3 bg-white text-xs" rows="2" placeholder="${la?'Tidak berkenaan jika slot Language Awareness dan tiada kemahiran utama dipilih':'Masukkan SK'}">${escapeHTML(rptLesson?.contentStandard || '')}</textarea></div>
+            <div><label class="block text-xs font-semibold mb-1">Rujukan / BBM RPT</label><textarea class="session-reference w-full border border-slate-200 rounded-xl p-3 bg-white text-xs" rows="2">${escapeHTML(rptLesson?.reference || '')}</textarea></div>
           </div>
           ${la ? `<div class="rounded-xl border border-indigo-200 bg-indigo-50 p-3 space-y-2"><div class="text-xs font-bold text-indigo-900">Language Awareness · Tiada SK/SP khusus secara automatik</div><p class="text-xs text-indigo-800">${laRef ? `Rujukan: ${escapeHTML(laRef.source)}. Senarai grammar DSKP ialah panduan mengikut tahun, bukan agihan mingguan.` : 'Rujukan grammar DSKP untuk tahun ini belum disahkan dalam sistem.'}</p>${laRef ? `<details class="text-xs text-indigo-900"><summary class="cursor-pointer font-semibold">Lihat senarai grammar yang sesuai untuk Tahun ${year}</summary><p class="mt-2">${escapeHTML(laRef.grammar)}</p></details>` : ''}<label class="block text-xs font-semibold mb-1 text-indigo-950">Fokus Grammar / Vocabulary yang guru sahkan</label><textarea class="session-grammar w-full border border-indigo-200 rounded-xl p-3 bg-white text-xs" rows="2" placeholder="Pilih fokus berdasarkan Syllabus, Scheme of Work atau buku teks. Jangan biarkan AI meneka."></textarea><label class="block text-xs font-semibold mb-1 text-indigo-950">Kemahiran utama / sokongan (jika digunakan)</label><input class="session-skill w-full border border-indigo-200 rounded-xl p-2.5 bg-white text-xs" placeholder="Contoh: Main Skill – Reading; Complementary Skill – Speaking"></div>` : ''}
           <div><label class="block text-xs font-semibold mb-1">Aras Murid</label><select class="session-level border border-slate-200 rounded-xl p-2.5 bg-white text-xs"><option>Sederhana / Pelbagai</option><option>Cemerlang / Tinggi</option><option>Pemulihan / Galakan</option></select></div>`;
@@ -1756,7 +1851,7 @@ generateSingleRPHWithRetry = async function(session, retryCount=0) {
     const la=!!session.languageAwareness;
     const prompt=`Anda pakar pedagogi KPM Malaysia. Hasilkan RPH berdasarkan data RPT yang telah disemak guru. Jangan cipta, ubah atau tambah kod standard.
 Tarikh: ${session.displayDate} (${session.hari})\nMasa/Kelas: ${session.masa} | ${session.kelas}\nSubjek: ${session.subjek}\nMinggu RPT Kumpulan B: ${session.rptWeek||'-'}\nTajuk/Fokus: ${session.topic}\nCONTENT/STANDARD KANDUNGAN: ${session.contentStandard||'Tidak berkenaan / tidak dinyatakan'}\nLEARNING/STANDARD PEMBELAJARAN: ${session.learningStandard||'Tidak berkenaan / tidak dinyatakan'}\nRujukan/BBM RPT: ${session.reference||'-'}\nAras murid: ${session.level}\n${la ? `SLOT KHAS LANGUAGE AWARENESS. Fokus Grammar/Vocabulary yang disahkan guru: ${session.grammarFocus}. Kemahiran terintegrasi (jika ditetapkan guru): ${session.integratedSkills||'Tidak ditetapkan'}. Rujukan syllabus: ${session.syllabusSource}. DSKP Year 4/5 menyenaraikan grammar yang sesuai mengikut tahun tetapi tidak menetapkan agihan mingguan; gunakan hanya fokus yang ditaip guru. Jangan cipta kod SK/SP khusus Language Awareness. Jika tiada kemahiran utama ditetapkan, nyatakan SK/SP sebagai tidak berkenaan untuk slot ini. Grammar mesti diajar melalui konteks, contoh, latihan dan penggunaan, bukan penerangan peraturan yang panjang.` : ''}\n\nSyarat: Bahasa ${language}. ${la ? 'Objektif mesti mengukur penggunaan grammar/vocabulary dalam konteks aktiviti. Jangan cipta kod SK/SP. Kemahiran bahasa boleh diintegrasikan hanya mengikut arahan guru.' : 'Objektif mesti boleh diukur dan selari terus dengan SP. Aktiviti PdP mesti mengajar kemahiran/pengetahuan dalam SP.'} Aktiviti utama 3-4 langkah padat. Refleksi biarkan kosong untuk diisi guru. Pulangkan JSON sahaja dengan keys objectives, emk, bbb, induksi, utama, penutup, refleksi.`;
-    const models=['gemini-2.5-flash','gemini-2.0-flash','gemini-1.5-flash-latest']; let last='';
+    const models=['gemini-3.8-flash','gemini-3.5-flash-lite']; let last='';
     for(const model of models){try{
         const res=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${key}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{responseMimeType:'application/json'}})});
         if(res.status===429){rotateToNextApiKey();if(retryCount<3){await new Promise(r=>setTimeout(r,1800));return generateSingleRPHWithRetry(session,retryCount+1);}}
@@ -1771,3 +1866,155 @@ Tarikh: ${session.displayDate} (${session.hari})\nMasa/Kelas: ${session.masa} | 
 const _oldChangePage = changePage;
 changePage = function(page) { _oldChangePage(page); if(page==='rpt')renderRPTLibrary(); };
 window.changePage=changePage; window.handleCheckSchedule=handleCheckSchedule; window.handleGenerateBulkRPH=handleGenerateBulkRPH; window.deleteRPT=deleteRPT;
+
+
+/* =========================================================
+   AI RPH WORKFLOW REFRESH — RPT FIRST (v2.0)
+   Sesi jadual -> padanan RPT -> pengesahan guru -> Gemini.
+========================================================= */
+function getRPTLessonForDate(week, isoDate) {
+    if (!week || !isoDate) return null;
+    // RBT menyimpan SK/SP pada peringkat minggu, bukan dalam array lesson harian.
+    if (String(week.topic || '').trim() && (!Array.isArray(week.lessons) || !week.lessons.length)) {
+        return { title: week.topic, contentStandard: week.contentStandard || '', learningStandard: week.learningStandard || '', reference: week.reference || '', standardPerformance: week.standardPerformance || '' };
+    }
+    const lessons = Array.isArray(week.lessons) ? week.lessons : [];
+    if (!lessons.length) return null;
+    const start = new Date(`${week.startDate}T00:00:00`);
+    const current = new Date(`${isoDate}T00:00:00`);
+    const offset = Math.round((current - start) / 86400000);
+    if (offset >= 0 && offset < lessons.length) return lessons[offset] || null;
+    // Fallback berdasarkan hari minggu hanya jika tarikh mula RPT tidak tepat.
+    const day = current.getDay();
+    const index = day >= 1 && day <= 5 ? day - 1 : -1;
+    return index >= 0 ? (lessons[index] || null) : null;
+}
+
+function findRPTForSession(session) {
+    const grade = getSessionYear(session);
+    const subjectText = String(session.subjek || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+    const rpts = getAppData().rpts || [];
+    const matches = rpts.filter(r => {
+        const storedSubject = String(r.subject || '').toLowerCase();
+        const isBI = /bahasa inggeris|english|\bbi\b/.test(subjectText);
+        const isRBT = /reka bentuk|\brbt\b/.test(subjectText);
+        const sameSubject = isBI ? /bahasa inggeris|english|\bbi\b/.test(storedSubject)
+            : isRBT ? /rbt|reka bentuk/.test(storedSubject)
+            : storedSubject.includes(subjectText);
+        const storedGrade = String(r.grade || '').match(/[1-6]/);
+        return sameSubject && (!grade || (storedGrade && storedGrade[0] === grade));
+    });
+    return matches.sort((a,b) => String(b.uploadedAt || '').localeCompare(String(a.uploadedAt || '')))[0] || null;
+}
+
+function handleCheckScheduleV2() {
+    const start = document.getElementById('gen-start-date')?.value;
+    const end = document.getElementById('gen-end-date')?.value;
+    if (!start || !end || start > end) return alert('Sila pilih julat tarikh yang sah.');
+    const data = getAppData();
+    const timetable = data.timetable || [];
+    if (!timetable.length) return alert('Jadual waktu belum didaftarkan. Sila lengkapkan modul Jadual Waktu dahulu.');
+    const sessions = [];
+    for (let d = new Date(`${start}T00:00:00`); d <= new Date(`${end}T00:00:00`); d.setDate(d.getDate()+1)) {
+        const iso = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+        const day = getMalayDayName(iso);
+        timetable.filter(x => x.hari === day).forEach(x => sessions.push({ date: iso, displayDate: iso.split('-').reverse().join('/'), hari: day, timetableId: x.id, kelas: x.kelas, subjek: x.subjek, masaMula: x.masaMula, masaTamat: x.masaTamat }));
+    }
+    if (!sessions.length) { document.getElementById('step2-container')?.classList.add('hidden'); return alert('Tiada sesi pengajaran ditemui dalam julat tarikh tersebut.'); }
+    const list = document.getElementById('detected-sessions-list');
+    list.innerHTML = '';
+    sessions.forEach((s, i) => {
+        const rpt = findRPTForSession(s);
+        const week = getWeekRPT(rpt, s.date);
+        const lesson = getRPTLessonForDate(week, s.date);
+        const year = getSessionYear(s);
+        const la = isLanguageAwarenessSession(lesson);
+        const laRef = LA_SYLLABUS[year];
+        const matched = !!(rpt && week && lesson);
+        const card = document.createElement('article');
+        card.className = 'session-card session-card-v2';
+        Object.entries({index:i,date:s.date,displayDate:s.displayDate,hari:s.hari,kelas:s.kelas,subjek:s.subjek,masa:`${s.masaMula} - ${s.masaTamat}`}).forEach(([k,v]) => card.dataset[k] = v || '');
+        card.dataset.rptId = rpt?.id || ''; card.dataset.rptWeek = week?.week || ''; card.dataset.languageAwareness = la ? '1' : '0'; card.dataset.grade = year;
+        const status = !rpt ? 'RPT belum dimuat naik untuk subjek/tahun ini' : !week ? 'Tarikh ini tiada dalam julat Kumpulan B RPT' : !lesson ? 'Rekod pelajaran untuk tarikh ini tidak dapat dipadankan' : `Padanan RPT ditemui · Minggu ${week.week}`;
+        const statusClass = matched ? 'match-good' : 'match-warning';
+        const topic = lesson ? getRPTLessonTitle(lesson, week) : '';
+        card.innerHTML = `
+          <div class="session-v2-head"><div class="flex flex-wrap gap-2 items-center"><span class="session-tag tag-date">📅 ${escapeHTML(s.displayDate)} · ${escapeHTML(s.hari)}</span><span class="session-tag tag-class">🏫 ${escapeHTML(s.kelas)}</span><span class="session-tag tag-subject">📚 ${escapeHTML(s.subjek)}</span></div><span class="text-xs font-semibold text-slate-500">⏰ ${escapeHTML(s.masaMula)} – ${escapeHTML(s.masaTamat)}</span></div>
+          <div class="match-status ${statusClass}"><span>${matched ? '✓' : '!'}</span><div><b>${escapeHTML(status)}</b><small>${rpt ? `${escapeHTML(rpt.fileName || 'Fail RPT')} · ${escapeHTML(rpt.grade || '')}` : 'Muat naik RPT yang sepadan melalui menu RPT Kumpulan B.'}</small></div></div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div><label class="field-label">Tajuk / Fokus daripada RPT</label><textarea class="session-topic workflow-textarea" rows="3" placeholder="Tajuk akan dibaca daripada RPT">${escapeHTML(topic)}</textarea></div>
+            <div><label class="field-label">Standard Pembelajaran (SP)</label><textarea class="session-ls workflow-textarea" rows="3" placeholder="SP daripada RPT">${escapeHTML(lesson?.learningStandard || '')}</textarea></div>
+            <div><label class="field-label">Standard Kandungan (SK)</label><textarea class="session-cs workflow-textarea" rows="3" placeholder="SK daripada RPT">${escapeHTML(lesson?.contentStandard || '')}</textarea></div>
+            <div><label class="field-label">Rujukan / BBM daripada RPT</label><textarea class="session-reference workflow-textarea" rows="3" placeholder="Rujukan atau bahan bantu mengajar">${escapeHTML(lesson?.reference || '')}</textarea></div>
+          </div>
+          ${la ? `<div class="la-panel-v2"><div class="font-extrabold text-indigo-900">🧩 Language Awareness · pendekatan DSKP</div><p class="text-xs text-indigo-800 mt-1">Slot ini tidak memerlukan kod SK/SP khusus jika tiada kemahiran utama yang dinyatakan. ${laRef ? `Rujukan: ${escapeHTML(laRef.source)}.` : 'Rujukan DSKP tahun ini belum disediakan.'}</p>${laRef ? `<details class="text-xs mt-2"><summary class="font-bold cursor-pointer">Lihat senarai grammar DSKP Tahun ${year}</summary><p class="mt-2 leading-relaxed">${escapeHTML(laRef.grammar)}</p></details>` : ''}<div class="grid grid-cols-1 md:grid-cols-2 gap-3 mt-3"><div><label class="field-label">Fokus Grammar / Vocabulary disahkan guru</label><textarea class="session-grammar workflow-textarea" rows="2" placeholder="Masukkan fokus berdasarkan Scheme of Work / sumber guru"></textarea></div><div><label class="field-label">Kemahiran terintegrasi (jika ada)</label><input class="session-skill workflow-input" placeholder="Contoh: Reading + Speaking" /></div></div></div>` : ''}
+          <div class="max-w-xs"><label class="field-label">Aras murid</label><select class="session-level workflow-input"><option>Sederhana / Pelbagai</option><option>Cemerlang / Tinggi</option><option>Pemulihan / Galakan</option></select></div>`;
+        list.appendChild(card);
+    });
+    document.getElementById('detected-count-badge').textContent = `${sessions.length} sesi ditemui`;
+    document.getElementById('step2-container').classList.remove('hidden');
+    document.getElementById('rph-progress-container')?.classList.add('hidden');
+    document.getElementById('rph-result-container')?.classList.add('hidden');
+    showNotification(`${sessions.length} sesi jadual ditemui. Kandungan RPT telah dipadankan untuk semakan.`);
+    document.querySelectorAll('.step-chip').forEach((el,i)=>el.classList.toggle('step-active',i<2));
+}
+
+async function handleGenerateBulkRPHV2() {
+    const cards = [...document.querySelectorAll('.session-card')];
+    if (!cards.length) return alert('Sila semak jadual waktu dahulu.');
+    const sessions = [];
+    for (const card of cards) {
+        const topic = card.querySelector('.session-topic')?.value.trim() || '';
+        const ls = card.querySelector('.session-ls')?.value.trim() || '';
+        const cs = card.querySelector('.session-cs')?.value.trim() || '';
+        const la = card.dataset.languageAwareness === '1';
+        const grammar = card.querySelector('.session-grammar')?.value.trim() || '';
+        if (!topic || (!la && (!ls || !cs)) || (la && !grammar)) {
+            alert(la ? 'Lengkapkan tajuk dan fokus Grammar/Vocabulary bagi slot Language Awareness.' : 'Sesi belum lengkap. Pastikan tajuk, SK dan SP daripada RPT telah disemak.');
+            card.scrollIntoView({behavior:'smooth',block:'center'}); return;
+        }
+        if (!card.dataset.rptId) { alert(`RPT tidak ditemui untuk ${card.dataset.kelas} – ${card.dataset.subjek}. Muat naik RPT yang sepadan dahulu.`); return; }
+        sessions.push({date:card.dataset.date,displayDate:card.dataset.displayDate,hari:card.dataset.hari,kelas:card.dataset.kelas,subjek:card.dataset.subjek,masa:card.dataset.masa,topic,learningStandard:ls,contentStandard:cs,reference:card.querySelector('.session-reference')?.value||'',level:card.querySelector('.session-level')?.value||'Sederhana / Pelbagai',rptId:card.dataset.rptId,rptWeek:card.dataset.rptWeek,languageAwareness:la,grammarFocus:grammar,integratedSkills:card.querySelector('.session-skill')?.value||'',syllabusSource:LA_SYLLABUS[card.dataset.grade]?.source||''});
+    }
+    if (!getActiveApiKey()) { alert('Masukkan Gemini API Key dalam Tetapan terlebih dahulu.'); changePage('settings'); return; }
+    const progress=document.getElementById('rph-progress-container'), status=document.getElementById('rph-progress-status'), count=document.getElementById('rph-progress-count'), bar=document.getElementById('rph-progress-bar'), detail=document.getElementById('rph-progress-detail'), btn=document.getElementById('btn-generate-bulk');
+    progress?.classList.remove('hidden'); if(btn)btn.disabled=true;
+    document.querySelectorAll('.step-chip').forEach((el,i)=>el.classList.toggle('step-active',i<3));
+    let completed=0, failed=0; const data=getAppData(); data.savedRPHs=data.savedRPHs||[];
+    for(let i=0;i<sessions.length;i++){
+        const s=sessions[i]; if(status)status.textContent=`Menjana ${i+1}/${sessions.length}: ${s.kelas} – ${s.subjek}`; if(detail)detail.textContent=`${s.displayDate} · RPT Minggu ${s.rptWeek}`;
+        try {
+            const g=await generateSingleRPHWithRetry(s);
+            data.savedRPHs.unshift({id:Date.now()+'_'+Math.random().toString(36).slice(2,7),date:s.date,displayDate:s.displayDate,hari:s.hari,kelas:s.kelas,subjek:s.subjek,title:`RPH: ${s.subjek} (${s.kelas})`,meta:`Tarikh: ${s.displayDate} (${s.hari}) | Masa: ${s.masa}`,sub:`Subjek: ${s.subjek} | Kelas: ${s.kelas} | Tajuk: ${s.topic}`,topic:s.topic,contentStandard:s.contentStandard,learningStandard:s.learningStandard,rptReference:s.reference,rptWeek:s.rptWeek,rptId:s.rptId,languageAwareness:s.languageAwareness,grammarFocus:s.grammarFocus,integratedSkills:s.integratedSkills,syllabusSource:s.syllabusSource,objectives:g.objectives,emk:g.emk,bbb:g.bbb,induksi:g.induksi,utama:g.utama,penutup:g.penutup,refleksi:'',createdAt:new Date().toLocaleString('ms-MY')});
+            saveAppData(data); completed++;
+        } catch(err) { console.error(err); failed++; showNotification(`Tidak berjaya: ${s.kelas} ${s.subjek} — ${err.message}`); }
+        if(count)count.textContent=`${completed} berjaya · ${failed} gagal`; if(bar)bar.style.width=`${Math.round((i+1)/sessions.length*100)}%`;
+        if(i<sessions.length-1) await new Promise(r=>setTimeout(r,900));
+    }
+    if(status)status.textContent=`Proses selesai · ${completed} RPH dijana${failed ? ` · ${failed} gagal` : ''}.`;
+    if(detail)detail.textContent='Semua RPH yang berjaya dijana telah disimpan dalam Rekod RPH.';
+    if(btn)btn.disabled=false; updateDashboardStats(); renderSavedRPHs();
+    showNotification(`${completed} RPH berjaya dijana.`);
+}
+
+
+// Pastikan butang HTML menggunakan aliran kerja baharu.
+handleCheckSchedule = handleCheckScheduleV2;
+handleGenerateBulkRPH = handleGenerateBulkRPHV2;
+window.handleCheckSchedule = handleCheckScheduleV2;
+window.handleGenerateBulkRPH = handleGenerateBulkRPHV2;
+
+
+// Dashboard kini mengutamakan status RPT, bukan buku teks.
+const _updateDashboardStatsLegacyV2 = updateDashboardStats;
+updateDashboardStats = function() {
+    _updateDashboardStatsLegacyV2();
+    const count = (getAppData().rpts || []).length;
+    const value = document.getElementById('stat-textbook-count');
+    const badge = document.getElementById('stat-textbook-badge');
+    if (value) value.textContent = `${count} RPT`;
+    if (badge) {
+        badge.textContent = count ? 'Sedia' : 'Belum';
+        badge.className = count ? 'text-xs font-bold px-3 py-1 rounded-full bg-emerald-100 text-emerald-700' : 'text-xs font-bold px-3 py-1 rounded-full bg-amber-100 text-amber-700';
+    }
+};

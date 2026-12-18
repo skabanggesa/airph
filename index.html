@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AI RPH Generator v1.1</title>
+  <title>AI RPH Generator v2.1.3 — Pilihan Gaya Refleksi</title>
 
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -41,11 +41,11 @@
 <!-- Header Sidebar -->
   <div class="h-20 flex items-center px-6 border-b border-slate-200 shrink-0">
     <!-- 👇 LOGO Gambar airph.png menggantikan petak biru lama 👇 -->
-    <img src="airph.png" alt="AI RPH Logo" class="w-11 h-11 object-contain rounded-xl shadow-md">
+    <div class="brand-mark">✦</div>
     
     <div class="ml-3">
       <h1 class="font-bold text-lg text-slate-900">AI RPH</h1>
-      <p class="text-xs text-slate-500">Generator v1.1</p>
+      <p class="text-xs text-slate-500">RPT-First · v2.1.3</p>
     </div>
   </div>
 
@@ -73,7 +73,7 @@
       <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5s3.332.477 4.5 1.253v13C19.832 18.477 18.246 18 16.5 18s-3.332.477-4.5 1.253" />
       </svg>
-      <span>Buku Teks</span>
+      <span>Rujukan Tambahan</span>
     </button>
 
     <!-- Modul RPT -->
@@ -143,7 +143,7 @@
             ✨ Jana RPH Sekarang
           </button>
           <button onclick="changePage('textbook')" class="bg-blue-500/20 border border-blue-300/50 backdrop-blur-sm text-white font-semibold px-6 py-3.5 rounded-xl hover:bg-blue-500/40 focus:ring-4 focus:ring-blue-300 transition-all duration-300 cursor-pointer">
-            📚 Muat Naik Buku
+            📚 Rujukan Tambahan
           </button>
         </div>
       </div>
@@ -167,7 +167,7 @@
           <p id="stat-timetable-count" class="text-2xl font-bold mt-1 text-slate-800">0 Kelas</p>
         </div>
 
-        <!-- Card 2: Buku Teks -->
+        <!-- Card 2: RPT Kumpulan B -->
         <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm hover:shadow-md transition-shadow">
           <div class="flex items-center justify-between mb-4">
             <div class="w-12 h-12 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center">
@@ -177,8 +177,8 @@
             </div>
             <span id="stat-textbook-badge" class="text-xs font-bold px-3 py-1 rounded-full bg-red-100 text-red-700">Tiada</span>
           </div>
-          <p class="text-sm font-medium text-slate-500">Buku Teks</p>
-          <p id="stat-textbook-count" class="text-2xl font-bold mt-1 text-slate-800">0 Buku</p>
+          <p class="text-sm font-medium text-slate-500">RPT Kumpulan B</p>
+          <p id="stat-textbook-count" class="text-2xl font-bold mt-1 text-slate-800">0 RPT</p>
         </div>
 
         <!-- Card 3: RPH Tersimpan -->
@@ -235,8 +235,8 @@
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
             </svg>
           </div>
-          <h4 class="font-bold text-slate-900 mb-1">Muat Naik Buku</h4>
-          <p class="text-sm text-slate-500 leading-relaxed">Muat naik fail PDF atau imej buku teks.</p>
+          <h4 class="font-bold text-slate-900 mb-1">Rujukan Tambahan</h4>
+          <p class="text-sm text-slate-500 leading-relaxed">Simpan bahan sokongan jika diperlukan; kandungan RPH utama tetap berpandukan RPT.</p>
         </button>
 
         <button onclick="changePage('generator')" class="group border border-slate-200 rounded-2xl p-6 text-left hover:border-emerald-300 hover:bg-emerald-50/50 hover:shadow-md transition-all duration-300 cursor-pointer">
@@ -306,9 +306,9 @@
   <!-- ==================== 3. HALAMAN BUKU TEKS ==================== -->
   <div id="page-textbook" class="page-content hidden space-y-8">
     
-    <!-- Borang Muat Naik Buku Teks -->
+    <!-- Borang Rujukan Tambahan Teks -->
     <div class="bg-white rounded-3xl border border-slate-200 shadow-sm p-6 md:p-8">
-      <h3 class="text-xl font-bold text-slate-900 mb-2">Muat Naik Buku Teks</h3>
+      <h3 class="text-xl font-bold text-slate-900 mb-2">Bahan Rujukan Tambahan (Pilihan)</h3>
       <p class="text-sm text-slate-500 mb-6">Muat naik fail PDF atau imej buku teks untuk dianalisis oleh AI bagi penjanaan RPH.</p>
 
       <form id="form-textbook" class="space-y-4">
@@ -352,7 +352,7 @@
 
         <div class="text-right">
           <button type="submit" class="bg-purple-600 hover:bg-purple-700 text-white font-bold px-6 py-3 rounded-xl transition shadow cursor-pointer">
-            + Muat Naik Buku
+            + Rujukan Tambahan
           </button>
         </div>
       </form>
@@ -360,7 +360,7 @@
 
     <!-- Senarai Buku Teks -->
     <div class="bg-white rounded-3xl border border-slate-200 shadow-sm p-6 md:p-8">
-      <h3 class="text-xl font-bold text-slate-900 mb-4">Senarai Buku Teks Terkumpul</h3>
+      <h3 class="text-xl font-bold text-slate-900 mb-4">Senarai Bahan Rujukan Tambahan</h3>
       <div id="textbook-list" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         <!-- Cards dipaparkan oleh JS -->
       </div>
@@ -387,86 +387,44 @@
   </div>
 
   <!-- ==================== 4. HALAMAN JANA RPH ==================== -->
-  <div id="page-generator" class="page-content hidden space-y-8">
-    
-    <!-- Card Utama Penjanaan RPH -->
-    <div class="bg-white rounded-3xl border border-slate-200 shadow-sm p-6 md:p-8 space-y-6">
-      
-      <!-- Tajuk Halaman -->
-      <div>
-        <h3 class="text-xl font-bold text-slate-900 mb-1">Pilih Parameter RPH (Penjanaan Pukal)</h3>
-        <p class="text-sm text-slate-500">
-          Langkah 1: Pilih julat tarikh untuk menyemak jadual mengajar anda.
-        </p>
+  <div id="page-generator" class="page-content hidden space-y-7">
+    <section class="workflow-hero rounded-[2rem] p-7 md:p-9 text-white relative overflow-hidden">
+      <div class="workflow-orb orb-one"></div><div class="workflow-orb orb-two"></div>
+      <div class="relative z-10 max-w-3xl">
+        <span class="inline-flex items-center gap-2 rounded-full bg-white/20 px-3 py-1 text-xs font-bold tracking-wide">✨ AI RPH WORKSPACE · RPT-FIRST</span>
+        <h1 class="text-3xl md:text-4xl font-extrabold mt-4">Jana RPH berpandukan RPT</h1>
+        <p class="text-white/85 mt-3 leading-relaxed">Jadual waktu menentukan sesi pengajaran. RPT Kumpulan B membekalkan tajuk, SK, SP dan rujukan. Guru menyemak kandungan sebelum Gemini membina aktiviti PdP.</p>
       </div>
+    </section>
 
-      <!-- LANGKAH 1: JULAT TARIKH -->
-      <form id="form-step1-date" onsubmit="event.preventDefault(); handleCheckSchedule();" class="space-y-4">
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div>
-            <label for="gen-start-date" class="block text-sm font-semibold text-slate-700 mb-1">Tarikh Mula</label>
-            <input type="date" id="gen-start-date" class="w-full border border-slate-200 rounded-xl p-3 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-blue-500 outline-none transition text-sm" required />
-          </div>
+    <section class="workflow-stepper grid grid-cols-1 sm:grid-cols-3 gap-3">
+      <div class="step-chip step-active"><span class="step-number">01</span><div><b>Kenal pasti sesi</b><small>Pilih julat tarikh & semak jadual</small></div></div>
+      <div class="step-chip"><span class="step-number">02</span><div><b>Padankan kandungan RPT</b><small>Semak tajuk, SK, SP & rujukan</small></div></div>
+      <div class="step-chip"><span class="step-number">03</span><div><b>Jana RPH dengan AI</b><small>Simpan draf untuk semakan guru</small></div></div>
+    </section>
 
-          <div>
-            <label for="gen-end-date" class="block text-sm font-semibold text-slate-700 mb-1">Tarikh Akhir</label>
-            <input type="date" id="gen-end-date" class="w-full border border-slate-200 rounded-xl p-3 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-blue-500 outline-none transition text-sm" required />
-          </div>
-        </div>
-
-        <div class="text-right pt-2">
-          <button type="submit" id="btn-check-schedule" class="bg-blue-600 hover:bg-blue-700 text-white font-bold px-6 py-3 rounded-xl transition shadow cursor-pointer text-sm inline-flex items-center gap-2">
-            <span>🔍</span> Semak & Cari Sesi Kelas
-          </button>
-        </div>
+    <section class="workflow-panel bg-white rounded-3xl p-6 md:p-8 space-y-6">
+      <div class="flex flex-wrap justify-between items-start gap-3"><div><span class="section-kicker kicker-cyan">LANGKAH 01</span><h2 class="text-xl font-extrabold text-slate-900 mt-2">Pilih tempoh pengajaran</h2><p class="text-sm text-slate-500 mt-1">Sistem akan mengesan semua sesi berdasarkan jadual waktu yang telah didaftarkan.</p></div><span class="workflow-icon icon-cyan">🗓️</span></div>
+      <form id="form-step1-date" onsubmit="event.preventDefault(); handleCheckSchedule();" class="grid grid-cols-1 md:grid-cols-[1fr_1fr_auto] gap-4 items-end">
+        <div><label for="gen-start-date" class="field-label">Tarikh mula</label><input type="date" id="gen-start-date" class="workflow-input" required /></div>
+        <div><label for="gen-end-date" class="field-label">Tarikh akhir</label><input type="date" id="gen-end-date" class="workflow-input" required /></div>
+        <button type="submit" id="btn-check-schedule" class="btn-gradient btn-cyan"><span>🔎</span> Cari sesi pengajaran</button>
       </form>
+      <div class="flex flex-wrap gap-2 text-xs"><span class="info-pill pill-cyan">📘 Sumber utama: RPT Kumpulan B</span><span class="info-pill pill-violet">🤖 Penjanaan: Gemini AI</span><span class="info-pill pill-amber">✍️ Pengesahan: Guru</span></div>
+    </section>
 
-      <!-- LANGKAH 2: SENARAI SESI KELAS DINAMIK -->
-      <div id="step2-container" class="hidden border-t border-slate-200 pt-6 space-y-6">
-        <div class="flex items-center justify-between">
-          <div>
-            <h4 class="text-lg font-bold text-slate-900">Langkah 2: Tetapkan Buku Teks & Tajuk Mengajar</h4>
-            <p class="text-xs text-slate-500 mt-0.5">Sila isi rujukan buku teks dan tajuk bab bagi setiap sesi kelas di bawah.</p>
-          </div>
-          <span id="detected-count-badge" class="px-3 py-1 bg-blue-50 text-blue-700 font-bold text-xs rounded-full border border-blue-100">
-            0 Sesi Ditemui
-          </span>
-        </div>
+    <section id="step2-container" class="hidden workflow-panel bg-white rounded-3xl p-6 md:p-8 space-y-6">
+      <div class="flex flex-wrap justify-between items-start gap-3"><div><span class="section-kicker kicker-violet">LANGKAH 02</span><h2 class="text-xl font-extrabold text-slate-900 mt-2">Semak padanan kandungan RPT</h2><p class="text-sm text-slate-500 mt-1">Setiap sesi dipadankan dengan RPT mengikut mata pelajaran, tahun dan tarikh Kumpulan B.</p></div><span id="detected-count-badge" class="info-pill pill-violet">0 sesi ditemui</span></div>
+      <div class="rpt-source-note"><span class="text-2xl">📑</span><div><b>RPT ialah sumber kandungan utama</b><p>Tajuk, Standard Kandungan, Standard Pembelajaran dan rujukan dipaparkan daripada fail RPT yang telah dimuat naik. Sila sahkan sebelum penjanaan.</p></div></div>
+      <div id="detected-sessions-list" class="space-y-4"></div>
+      <div class="flex flex-col sm:flex-row justify-between items-center gap-3 border-t border-slate-100 pt-5"><p class="text-xs text-slate-500">Pastikan semua sesi mempunyai padanan RPT dan maklumat yang betul.</p><button type="button" onclick="handleGenerateBulkRPH()" id="btn-generate-bulk" class="btn-gradient btn-violet"><span>✨</span> Jana semua RPH</button></div>
+    </section>
 
-        <!-- Kontena Kad Sesi -->
-        <div id="detected-sessions-list" class="space-y-4">
-          <!-- Kad-kad sesi kelas akan dijana secara automatik di sini -->
-        </div>
-
-        <!-- Butang Penjanaan Akhir -->
-        <div class="pt-4 flex justify-end">
-          <button type="button" onclick="handleGenerateBulkRPH()" id="btn-generate-bulk" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-8 py-3.5 rounded-xl transition shadow cursor-pointer text-sm flex items-center gap-2">
-            <span>✨</span> Jana Kesemua Draf RPH Automatik
-          </button>
-        </div>
-      </div>
-
-      <!-- STATUS KEMAJUAN (PROGRESS BAR UI) -->
-      <div id="rph-progress-container" class="hidden border-t border-slate-200 pt-6 space-y-3">
-        <div class="flex items-center justify-between text-sm">
-          <span id="rph-progress-status" class="font-bold text-slate-800 animate-pulse">
-            ⏳ AI sedang menyediakan draf RPH...
-          </span>
-          <span id="rph-progress-count" class="font-bold text-emerald-600 bg-emerald-50 px-3 py-1 rounded-full text-xs border border-emerald-200">
-            0 / 0 Selesai
-          </span>
-        </div>
-
-        <div class="w-full bg-slate-100 rounded-full h-3 overflow-hidden border border-slate-200">
-          <div id="rph-progress-bar" class="bg-emerald-500 h-3 rounded-full transition-all duration-300 w-0"></div>
-        </div>
-        
-        <p id="rph-progress-detail" class="text-xs text-slate-500 italic">
-          Sila tunggu sebentar, jangan tutup atau muat semula halaman ini.
-        </p>
-      </div>
-
-    </div>
+    <section id="rph-progress-container" class="hidden workflow-panel bg-white rounded-3xl p-6 md:p-8 space-y-3">
+      <div class="flex flex-wrap justify-between gap-2"><span id="rph-progress-status" class="font-bold text-slate-800">⏳ AI sedang menyediakan draf RPH...</span><span id="rph-progress-count" class="info-pill pill-green">0 / 0 selesai</span></div>
+      <div class="w-full bg-slate-100 rounded-full h-3 overflow-hidden"><div id="rph-progress-bar" class="progress-rainbow h-3 rounded-full transition-all duration-300 w-0"></div></div>
+      <p id="rph-progress-detail" class="text-xs text-slate-500">Sila tunggu sehingga proses selesai.</p>
+    </section>
 
     <!-- Paparan Hasil RPH (Dimasukkan ke dalam #page-generator supaya selamat dari konflik paparan) -->
     <div id="rph-result-container" class="hidden space-y-6">
@@ -666,24 +624,24 @@
 <div id="modal-auto-refleksi" class="fixed inset-0 z-50 hidden flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 no-print">
   
   <!-- KELAS DITUKAR: max-w-md -> max-w-xl -->
-  <div class="bg-white rounded-3xl max-w-xl w-full p-6 md:p-8 shadow-2xl border border-slate-100 space-y-6">
+  <div class="bg-white rounded-3xl max-w-3xl w-full max-h-[90vh] overflow-y-auto p-6 md:p-8 shadow-2xl border border-slate-100 space-y-6">
     
     <!-- Tajuk Modal -->
     <div class="flex justify-between items-center border-b border-slate-100 pb-4">
       <div>
         <h3 class="text-lg font-bold text-slate-900">⚡ Auto-Isi Refleksi Pukal</h3>
-        <p class="text-xs text-slate-500 mt-0.5">Tetapkan bilangan murid mengikut kelas.</p>
+        <p class="text-xs text-slate-500 mt-0.5">Tetapkan jumlah murid sekali bagi setiap kelas. Masukkan kehadiran dan pencapaian bagi setiap sesi.</p>
       </div>
       <button type="button" onclick="closeAutoRefleksiModal()" class="text-slate-400 hover:text-slate-600 text-xl font-bold cursor-pointer">&times;</button>
     </div>
 
     <!-- Senarai Input Bilangan Murid Mengikut Kelas (Dijana secara dinamik oleh JS) -->
-    <div id="class-student-inputs" class="space-y-3 max-h-60 overflow-y-auto pr-1">
+    <div id="class-student-inputs" class="space-y-3 max-h-[52vh] overflow-y-auto pr-1">
       <!-- Input kelas akan dimasukkan di sini oleh JS -->
     </div>
 
-    <div class="bg-amber-50 rounded-2xl p-3 border border-amber-200 text-xs text-amber-800">
-      💡 <strong>Nota:</strong> Refleksi akan dijana secara automatik dengan julat murid yang capai objektif antara <strong>75% hingga 100%</strong> secara rawak munasabah.
+    <div class="bg-sky-50 rounded-2xl p-3 border border-sky-200 text-xs text-sky-900">
+      📌 <strong>Nota:</strong> Jumlah murid disimpan mengikut kelas. Bagi setiap sesi, masukkan kehadiran dan bilangan yang mencapai objektif berdasarkan rekod sebenar. Sistem mengira bilangan belum mencapai objektif dan membina ayat refleksi. Tiada angka pencapaian dijana secara rawak.
     </div>
 
     <!-- 👇 Butang Tindakan DIMASUKKAN KE DALAM SINI 👇 -->
@@ -692,7 +650,7 @@
         Batal
       </button>
       <button type="button" onclick="applyAutoReflections()" class="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-sm shadow transition cursor-pointer">
-        ⚡ Jana & Simpan Refleksi
+        ✓ Sahkan Data & Simpan Refleksi
       </button>
     </div>
     <!-- 👆 TAMAT BUTANG 👆 -->

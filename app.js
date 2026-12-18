@@ -1390,7 +1390,7 @@ window.deleteTextbook = deleteTextbook;
    semakan sesi serta penjanaan dengan data RPT yang disahkan.
 ========================================================== */
 
-const RPT_STORAGE_VERSION = '0.4-rpt';
+const RPT_STORAGE_VERSION = '0.5-rpt-table-parser';
 
 function initializeRPTModule() {
     const form = document.getElementById('form-rpt-upload');
@@ -1417,6 +1417,9 @@ async function handleRPTUpload(e) {
         const appData = getAppData();
         appData.rpts = appData.rpts || [];
         const id = 'rpt_' + Date.now();
+        // Gantikan RPT lama bagi subjek/tahun yang sama supaya rekod parser lama
+        // (contohnya hanya 1 minggu) tidak kekal sebagai rekod aktif.
+        appData.rpts = appData.rpts.filter(r => !(String(r.subject).toLowerCase() === String(subject).toLowerCase() && String(r.grade).toLowerCase() === String(grade).toLowerCase()));
         appData.rpts.unshift({ id, ...parsed, uploadedAt: new Date().toLocaleString('ms-MY') });
         saveAppData(appData);
         e.target.reset();
@@ -1433,89 +1436,130 @@ async function handleRPTUpload(e) {
 function parseRPTHtml(html, meta) {
     const doc = new DOMParser().parseFromString(html, 'text/html');
     const tables = [...doc.querySelectorAll('table')];
-    const allRows = [];
-    tables.forEach(table => [...table.querySelectorAll('tr')].forEach(tr => {
-        const cells = [...tr.querySelectorAll('th,td')].map(c => cleanRPTText(c.textContent));
-        const text = cleanRPTText(cells.join(' | '));
-        if (text) allRows.push({ cells, text });
-    }));
-    if (!allRows.length) {
-        const lines = (doc.body.textContent || '').split(/\n+/).map(cleanRPTText).filter(Boolean);
-        lines.forEach(text => allRows.push({ cells: [text], text }));
+    const isRBT = /rbt|reka bentuk/i.test(meta.subject);
+    const weekMap = new Map();
+    const datePattern = /(\d{1,2})[./-](\d{1,2})[./-](20\d{2})\s*[-–]\s*(\d{1,2})[./-](\d{1,2})[./-](20\d{2})/;
+    const groupBDate = (text) => {
+        const m = String(text || '').match(/(?:group\s*b|kump(?:ulan)?\s*b)\s*:?\s*([\s\S]*?)/i);
+        if (!m) return null;
+        const tail = String(text).slice(m.index + m[0].length);
+        const d = tail.match(datePattern);
+        return d ? { start: toISODate(d[1],d[2],d[3]), end: toISODate(d[4],d[5],d[6]), range: `${d[1].padStart(2,'0')}/${d[2].padStart(2,'0')}/${d[3]} – ${d[4].padStart(2,'0')}/${d[5].padStart(2,'0')}/${d[6]}` } : null;
+    };
+    const weekFrom = (text) => {
+        const m = String(text || '').match(/^\s*(?:week|minggu)?\s*(\d{1,2})(?:\s*[-–]\s*(\d{1,2}))?/i);
+        return m ? Number(m[1]) : null;
+    };
+    const ensureWeek = (week, date) => {
+        const key = `${week}|${date.start}|${date.end}`;
+        if (!weekMap.has(key)) weekMap.set(key, { week, startDate: date.start, endDate: date.end, dateRange: date.range, lessons: [], topic: '', contentStandard: '', learningStandard: '', reference: '', standardPerformance: '' });
+        return weekMap.get(key);
+    };
+
+    if (!isRBT) {
+        // BI: satu baris jadual = satu lesson; minggu/tarikh berada dalam sel pertama.
+        tables.forEach(table => {
+            const rows = [...table.querySelectorAll('tr')];
+            rows.forEach((tr, index) => {
+                if (index === 0) return; // kepala jadual
+                const cells = [...tr.querySelectorAll('th,td')].map(c => cleanRPTText(c.textContent));
+                if (cells.length < 3) return;
+                const first = cells[0] || '';
+                const week = weekFrom(first);
+                const date = groupBDate(first);
+                if (!week || !date) return;
+                const rowText = cells.join(' ');
+                // Jangan anggap orientasi, cuti, ulang kaji atau pengurusan akhir tahun sebagai lesson PdP.
+                if (/orientasi|cuti|pengurusan akhir tahun|ujian akhir sesi|\buasa\b|^revision$/i.test(rowText)) return;
+                const lessonCell = cells[1] || '';
+                const standardsCell = cells[2] || '';
+                const referenceCell = cells[3] || '';
+                if (!/lesson\s*:/i.test(lessonCell)) return;
+                const bucket = ensureWeek(week, date);
+                const fields = extractRPTFields(standardsCell, meta.subject);
+                const lesson = {
+                    title: lessonCell,
+                    contentStandard: fields.contentStandard,
+                    learningStandard: fields.learningStandard,
+                    reference: referenceCell
+                };
+                const signature = `${lesson.title}|${lesson.contentStandard}|${lesson.learningStandard}`;
+                if (!bucket.lessons.some(x => x.signature === signature)) bucket.lessons.push({ ...lesson, signature });
+            });
+        });
+    } else {
+        // RBT: jadual menggunakan lajur Minggu, SK, SP, Tahap Penguasaan, Tafsiran dan Catatan.
+        // Sesetengah sel Minggu mengandungi beberapa pasangan minggu/tarikh sekali gus.
+        tables.forEach(table => {
+            const rows = [...table.querySelectorAll('tr')];
+            const heading = cleanRPTText((rows.slice(0,2).map(r => r.textContent).join(' ')));
+            const module = (heading.match(/MODUL\s*:\s*[^|]+/i) || [])[0] || '';
+            const unit = (heading.match(/UNIT\s*\d+\s*:\s*[^|]+/i) || [])[0] || '';
+            rows.forEach((tr, index) => {
+                if (index < 2) return;
+                const cells = [...tr.querySelectorAll('th,td')].map(c => cleanRPTText(c.textContent));
+                if (cells.length < 3) return;
+                const weekCell = cells[0] || '';
+                if (/orientasi|cuti|pengurusan akhir tahun|ujian akhir sesi|\buasa\b/i.test(weekCell)) return;
+                const pairs = [];
+                const pairRegex = /(?:^|\s)(\d{1,2})\s*(?:Kump(?:ulan)?\s*A\s*:\s*[\s\S]*?)?Kump(?:ulan)?\s*B\s*:\s*(\d{1,2})[./-](\d{1,2})[./-](20\d{2})\s*[-–]\s*(\d{1,2})[./-](\d{1,2})[./-](20\d{2})/gi;
+                let pm;
+                while ((pm = pairRegex.exec(weekCell)) !== null) pairs.push({ week:Number(pm[1]), start:toISODate(pm[2],pm[3],pm[4]), end:toISODate(pm[5],pm[6],pm[7]), range:`${pm[2].padStart(2,'0')}/${pm[3].padStart(2,'0')}/${pm[4]} – ${pm[5].padStart(2,'0')}/${pm[6].padStart(2,'0')}/${pm[7]}` });
+                if (!pairs.length) {
+                    const week = weekFrom(weekCell), date = groupBDate(weekCell);
+                    if (week && date) pairs.push({ week, ...date });
+                }
+                if (!pairs.length) return;
+                const sk = cells[1] || '';
+                const sp = cells[2] || '';
+                const tp = cells[3] || '';
+                const tafsiran = cells[4] || '';
+                const catatan = cells[5] || '';
+                if (!sk && !sp) return;
+                pairs.forEach(pair => {
+                    const bucket = ensureWeek(pair.week, pair);
+                    bucket.topic = [module, unit].filter(Boolean).join(' | ');
+                    if (sk && !bucket.contentStandard.includes(sk)) bucket.contentStandard = [bucket.contentStandard, sk].filter(Boolean).join('\n');
+                    if (sp && !bucket.learningStandard.includes(sp)) bucket.learningStandard = [bucket.learningStandard, sp].filter(Boolean).join('\n');
+                    if (tp || tafsiran) {
+                        const perf = `TP ${tp}: ${tafsiran}`.trim();
+                        if (!bucket.standardPerformance.includes(perf)) bucket.standardPerformance = [bucket.standardPerformance, perf].filter(Boolean).join('\n');
+                    }
+                    if (catatan && !bucket.reference.includes(catatan)) bucket.reference = [bucket.reference, catatan].filter(Boolean).join('\n');
+                });
+            });
+        });
     }
 
-    const weeks = new Map();
-    let activeWeek = null;
-    let activeGroupBRange = '';
-    let activeGroupBStart = '';
-    let activeGroupBEnd = '';
-    const weekRegex = /(?:week|minggu)\s*(\d{1,2})(?:\s*[-–]\s*(\d{1,2}))?/i;
-    const dateRegex = /(\d{1,2})[./-](\d{1,2})[./-](20\d{2})\s*[-–]\s*(\d{1,2})[./-](\d{1,2})[./-](20\d{2})/;
-
-    allRows.forEach(row => {
-        const t = row.text;
-        const wm = t.match(weekRegex);
-        if (wm) activeWeek = Number(wm[1]);
-        const groupBPos = t.search(/group\s*b|kump(?:ulan)?\s*b/i);
-        const groupBText = groupBPos >= 0 ? t.slice(groupBPos) : '';
-        const dateMatch = groupBText.match(dateRegex);
-        if (dateMatch && groupBPos >= 0) {
-            activeGroupBStart = toISODate(dateMatch[1], dateMatch[2], dateMatch[3]);
-            activeGroupBEnd = toISODate(dateMatch[4], dateMatch[5], dateMatch[6]);
-            activeGroupBRange = `${dateMatch[1].padStart(2,'0')}/${dateMatch[2].padStart(2,'0')}/${dateMatch[3]} – ${dateMatch[4].padStart(2,'0')}/${dateMatch[5].padStart(2,'0')}/${dateMatch[6]}`;
+    const weeks = [...weekMap.values()].sort((a,b) => a.week-b.week || a.startDate.localeCompare(b.startDate)).map(w => {
+        if (!isRBT) {
+            const lessons = w.lessons;
+            w.topic = lessons.map(x => x.title).join('\n');
+            w.contentStandard = [...new Set(lessons.map(x=>x.contentStandard).filter(Boolean))].join('\n');
+            w.learningStandard = [...new Set(lessons.map(x=>x.learningStandard).filter(Boolean))].join('\n');
+            w.reference = [...new Set(lessons.map(x=>x.reference).filter(Boolean))].join('\n');
         }
-        if (!activeWeek && dateMatch) return;
-        if (activeWeek && activeGroupBStart && activeGroupBEnd) {
-            const key = String(activeWeek);
-            if (!weeks.has(key)) weeks.set(key, { week: activeWeek, startDate: activeGroupBStart, endDate: activeGroupBEnd, dateRange: activeGroupBRange, rows: [] });
-            const bucket = weeks.get(key);
-            if (!/group\s*a|kump(?:ulan)?\s*a/i.test(t) || /group\s*b|kump(?:ulan)?\s*b/i.test(t)) {
-                if (!/group\s*a\s*:/i.test(t) && !/kump(?:ulan)?\s*a\s*:/i.test(t)) bucket.rows.push(t);
-                else if (/group\s*b|kump(?:ulan)?\s*b/i.test(t)) bucket.rows.push(t);
-            }
-        }
-    });
+        delete w.lessons;
+        return w;
+    }).filter(w => w.startDate && w.endDate && (w.topic || w.contentStandard || w.learningStandard));
 
-    // Jika date dan content disimpan berasingan dalam jadual, kandungan selepas
-    // baris tarikh dikaitkan dengan minggu aktif sehingga minggu berikutnya.
-    const resultWeeks = [...weeks.values()].map(w => {
-        const combined = w.rows.join('\n');
-        const fields = extractRPTFields(combined, meta.subject);
-        return { week: w.week, startDate: w.startDate, endDate: w.endDate, dateRange: w.dateRange, ...fields, raw: combined.slice(0, 12000) };
-    }).filter(w => w.startDate && w.endDate);
-
-    return { subject: meta.subject, grade: meta.grade, fileName: meta.fileName, format: /rbt|reka bentuk/i.test(meta.subject) ? 'RBT' : 'BI', weeks: resultWeeks, parserVersion: RPT_STORAGE_VERSION };
+    return { subject: meta.subject, grade: meta.grade, fileName: meta.fileName, format: isRBT ? 'RBT' : 'BI', weeks, parserVersion: RPT_STORAGE_VERSION };
 }
 
 function cleanRPTText(value) { return String(value || '').replace(/\u00a0/g, ' ').replace(/[\t ]+/g, ' ').replace(/\s*\n\s*/g, ' ').trim(); }
 function toISODate(d,m,y) { return `${y}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}`; }
 
 function extractRPTFields(text, subject) {
-    const isRBT = /rbt|reka bentuk/i.test(subject);
-    const lines = text.split(/\n+/).map(cleanRPTText).filter(Boolean);
-    const standards = [];
-    const learning = [];
-    const references = [];
-    let titleParts = [];
-    lines.forEach(line => {
-        if (/\b\d+\.\d+(?:\.\d+)?\b/.test(line)) {
-            const matches = line.match(/\b\d+\.\d+(?:\.\d+)?\b[^|]*/g) || [];
-            matches.forEach(m => {
-                const item = cleanRPTText(m);
-                if (/\b\d+\.\d+\.\d+\b/.test(item)) learning.push(item);
-                else standards.push(item);
-            });
-        }
-        if (/get smart|student.s book|teacher.s book|page\s*\d+|bahan|rujukan/i.test(line)) references.push(line);
-        if (/unit\s*\d+|tema|theme|focus|topic|modul|pembangunan projek|elektromekanikal/i.test(line)) titleParts.push(line);
+    const codes = String(text || '').match(/\b\d+\.\d+(?:\.\d+)?\.?\s*[^\d]*?(?=(?:\b\d+\.\d+(?:\.\d+)?\b)|$)/g) || [];
+    const standards = [], learning = [];
+    codes.forEach(raw => {
+        const item = cleanRPTText(raw).replace(/\.$/, '');
+        const code = item.match(/^(\d+\.\d+(?:\.\d+)?)/)?.[1];
+        if (!code) return;
+        if (code.split('.').length >= 3) learning.push(item);
+        else standards.push(item);
     });
-    return {
-        topic: [...new Set(titleParts)].join(' | ').slice(0, 1200),
-        contentStandard: [...new Set(standards)].join('\n').slice(0, 3000),
-        learningStandard: [...new Set(learning)].join('\n').slice(0, 5000),
-        reference: [...new Set(references)].join('\n').slice(0, 1500),
-        standardPerformance: isRBT ? lines.filter(x => /tahap penguasaan|mengenal pasti|menjelaskan|menghasilkan|membina|menilai/i.test(x)).join('\n').slice(0, 2000) : ''
-    };
+    return { contentStandard:[...new Set(standards)].join('\n'), learningStandard:[...new Set(learning)].join('\n') };
 }
 
 function renderRPTLibrary() {

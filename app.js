@@ -1390,7 +1390,7 @@ window.deleteTextbook = deleteTextbook;
    semakan sesi serta penjanaan dengan data RPT yang disahkan.
 ========================================================== */
 
-const RPT_STORAGE_VERSION = '1.0-standard-pairing';
+const RPT_STORAGE_VERSION = '1.1-language-awareness';
 
 function initializeRPTModule() {
     const form = document.getElementById('form-rpt-upload');
@@ -1651,6 +1651,26 @@ function findRPTForSession(session) {
 }
 function getWeekRPT(rpt, date) { return (rpt?.weeks || []).find(w => date >= w.startDate && date <= w.endDate); }
 
+// Rujukan DSKP untuk Language Awareness. Senarai ini ialah kandungan yang sesuai
+// mengikut tahun, bukan pemetaan mingguan; guru tetap memilih fokus sebenar.
+const LA_SYLLABUS = {
+  '4': {
+    source: 'DSKP Bahasa Inggeris SK Tahun 4 (April 2018), Syllabus, halaman 46–47',
+    grammar: 'Possessive adjectives; comparison of adjectives; adverbs of manner; be going to; because; could (past ability); much/many; prepositions; past simple; possessives (’s/s’); demonstrative and possessive pronouns; whose/why; some/any; there is/there are; verb + infinitive; verb + -ing; What is/was … like?; go for a + noun. Recycle: present simple, present continuous, one/two-syllable adjectives.'
+  },
+  '5': {
+    source: 'DSKP Bahasa Inggeris SK Tahun 5 (2020), Syllabus, halaman 44–46',
+    grammar: 'Comparative and superlative adjectives; sequencing adverbs; object pronouns; conjunctions (and/or/but/so); can for ability and permission; imperatives; will/won’t for predictions; also; time expressions; question words/phrases; will for promises; adverbs of frequency. Recycle: possessive adjectives; much/many; past simple; be going to; prepositions of place; verb + -ing; there is/there are; present continuous; because.'
+  }
+};
+function getSessionYear(session) {
+  const m = String(session.kelas || '').match(/(?:tahun|darjah)\s*(\d)/i);
+  return m ? m[1] : '';
+}
+function isLanguageAwarenessSession(week) {
+  return /language\s*awareness/i.test([week?.topic, week?.contentStandard, week?.learningStandard].filter(Boolean).join(' '));
+}
+
 // Semakan jadual: sesi dipadankan dengan RPT Kumpulan B, guru boleh semak/edit tajuk.
 const _legacyHandleCheckSchedule = handleCheckSchedule;
 handleCheckSchedule = function() {
@@ -1673,16 +1693,18 @@ handleCheckSchedule = function() {
         const card=document.createElement('article'); card.className='session-card bg-slate-50 border border-slate-200 rounded-2xl p-4 md:p-5 space-y-4';
         Object.entries({index:i,date:s.date,displayDate:s.displayDate,hari:s.hari,kelas:s.kelas,subjek:s.subjek,masa:`${s.masaMula} - ${s.masaTamat}`}).forEach(([k,v])=>card.dataset[k]=v);
         card.dataset.rptId=rpt?.id||''; card.dataset.rptWeek=week?.week||'';
+        const la=isLanguageAwarenessSession(week); const year=getSessionYear(s); const laRef=LA_SYLLABUS[year]; card.dataset.languageAwareness=la?'1':'0'; card.dataset.grade=year;
         const status = !rpt ? 'RPT belum dimuat naik/padanan subjek tidak ditemui' : !week ? 'Tiada julat Kumpulan B untuk tarikh ini' : `Minggu ${week.week} · ${week.dateRange}`;
         card.innerHTML=`
           <div class="flex flex-wrap justify-between gap-2 border-b border-slate-200 pb-3"><div class="flex flex-wrap gap-2"><span class="px-3 py-1 rounded-lg bg-blue-100 text-blue-800 text-xs font-bold">${s.displayDate} (${s.hari})</span><span class="px-3 py-1 rounded-lg bg-amber-100 text-amber-800 text-xs font-bold">${escapeHTML(s.kelas)}</span><span class="px-3 py-1 rounded-lg bg-purple-100 text-purple-800 text-xs font-bold">${escapeHTML(s.subjek)}</span></div><span class="text-xs text-slate-500">${s.masaMula} – ${s.masaTamat}</span></div>
           <div class="text-xs ${week?'text-emerald-700':'text-amber-700'} font-semibold">${escapeHTML(status)}</div>
           <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
             <div><label class="block text-xs font-semibold mb-1">Tajuk / Fokus RPT (boleh disunting)</label><textarea class="session-topic w-full border border-slate-200 rounded-xl p-3 bg-white text-xs" rows="3" placeholder="Masukkan tajuk jika tiada padanan">${escapeHTML(week?.topic || '')}</textarea></div>
-            <div><label class="block text-xs font-semibold mb-1">Learning Standard / Standard Pembelajaran</label><textarea class="session-ls w-full border border-slate-200 rounded-xl p-3 bg-white text-xs" rows="3">${escapeHTML(week?.learningStandard || '')}</textarea></div>
-            <div><label class="block text-xs font-semibold mb-1">Content Standard / Standard Kandungan</label><textarea class="session-cs w-full border border-slate-200 rounded-xl p-3 bg-white text-xs" rows="2">${escapeHTML(week?.contentStandard || '')}</textarea></div>
+            <div><label class="block text-xs font-semibold mb-1">Learning Standard / Standard Pembelajaran</label><textarea class="session-ls w-full border border-slate-200 rounded-xl p-3 bg-white text-xs" rows="3" placeholder="${la?'Tidak berkenaan jika slot Language Awareness dan tiada kemahiran utama dipilih':'Masukkan SP'}">${escapeHTML(week?.learningStandard || '')}</textarea></div>
+            <div><label class="block text-xs font-semibold mb-1">Content Standard / Standard Kandungan</label><textarea class="session-cs w-full border border-slate-200 rounded-xl p-3 bg-white text-xs" rows="2" placeholder="${la?'Tidak berkenaan jika slot Language Awareness dan tiada kemahiran utama dipilih':'Masukkan SK'}">${escapeHTML(week?.contentStandard || '')}</textarea></div>
             <div><label class="block text-xs font-semibold mb-1">Rujukan / BBM RPT</label><textarea class="session-reference w-full border border-slate-200 rounded-xl p-3 bg-white text-xs" rows="2">${escapeHTML(week?.reference || '')}</textarea></div>
           </div>
+          ${la ? `<div class="rounded-xl border border-indigo-200 bg-indigo-50 p-3 space-y-2"><div class="text-xs font-bold text-indigo-900">Language Awareness · Tiada SK/SP khusus secara automatik</div><p class="text-xs text-indigo-800">${laRef ? `Rujukan: ${escapeHTML(laRef.source)}. Senarai grammar DSKP ialah panduan mengikut tahun, bukan agihan mingguan.` : 'Rujukan grammar DSKP untuk tahun ini belum disahkan dalam sistem.'}</p>${laRef ? `<details class="text-xs text-indigo-900"><summary class="cursor-pointer font-semibold">Lihat senarai grammar yang sesuai untuk Tahun ${year}</summary><p class="mt-2">${escapeHTML(laRef.grammar)}</p></details>` : ''}<label class="block text-xs font-semibold mb-1 text-indigo-950">Fokus Grammar / Vocabulary yang guru sahkan</label><textarea class="session-grammar w-full border border-indigo-200 rounded-xl p-3 bg-white text-xs" rows="2" placeholder="Pilih fokus berdasarkan Syllabus, Scheme of Work atau buku teks. Jangan biarkan AI meneka."></textarea><label class="block text-xs font-semibold mb-1 text-indigo-950">Kemahiran utama / sokongan (jika digunakan)</label><input class="session-skill w-full border border-indigo-200 rounded-xl p-2.5 bg-white text-xs" placeholder="Contoh: Main Skill – Reading; Complementary Skill – Speaking"></div>` : ''}
           <div><label class="block text-xs font-semibold mb-1">Aras Murid</label><select class="session-level border border-slate-200 rounded-xl p-2.5 bg-white text-xs"><option>Sederhana / Pelbagai</option><option>Cemerlang / Tinggi</option><option>Pemulihan / Galakan</option></select></div>`;
         list.appendChild(card);
     });
@@ -1701,8 +1723,11 @@ handleGenerateBulkRPH = async function() {
         const topic=card.querySelector('.session-topic')?.value.trim();
         const ls=card.querySelector('.session-ls')?.value.trim();
         const cs=card.querySelector('.session-cs')?.value.trim();
-        if (!topic || !ls || !cs) { alert('Lengkapkan tajuk, SK dan SP bagi setiap sesi. Jika RPT tiada maklumat, masukkan maklumat yang telah disahkan guru.'); return; }
-        sessions.push({date:card.dataset.date,displayDate:card.dataset.displayDate,hari:card.dataset.hari,kelas:card.dataset.kelas,subjek:card.dataset.subjek,masa:card.dataset.masa,topic,learningStandard:ls,contentStandard:cs,reference:card.querySelector('.session-reference')?.value||'',level:card.querySelector('.session-level')?.value||'Sederhana / Pelbagai',rptId:card.dataset.rptId,rptWeek:card.dataset.rptWeek});
+        const la=card.dataset.languageAwareness==='1';
+        const grammar=card.querySelector('.session-grammar')?.value.trim()||'';
+        const skill=card.querySelector('.session-skill')?.value.trim()||'';
+        if (!topic || (!la && (!ls || !cs)) || (la && !grammar)) { alert(la ? 'Lengkapkan tajuk dan fokus Grammar/Vocabulary yang telah disahkan guru bagi setiap slot Language Awareness. SK/SP boleh dibiarkan kosong jika tiada kemahiran utama dipilih.' : 'Lengkapkan tajuk, SK dan SP bagi setiap sesi.'); return; }
+        sessions.push({date:card.dataset.date,displayDate:card.dataset.displayDate,hari:card.dataset.hari,kelas:card.dataset.kelas,subjek:card.dataset.subjek,masa:card.dataset.masa,topic,learningStandard:ls,contentStandard:cs,reference:card.querySelector('.session-reference')?.value||'',level:card.querySelector('.session-level')?.value||'Sederhana / Pelbagai',rptId:card.dataset.rptId,rptWeek:card.dataset.rptWeek,languageAwareness:la,grammarFocus:grammar,integratedSkills:skill,syllabusSource:LA_SYLLABUS[card.dataset.grade]?.source||'Rujukan DSKP belum disahkan'});
     }
     if (!getActiveApiKey()) { alert('Masukkan Gemini API Key dalam Tetapan terlebih dahulu.'); changePage('settings'); return; }
     const progress=document.getElementById('rph-progress-container'), status=document.getElementById('rph-progress-status'), count=document.getElementById('rph-progress-count'), bar=document.getElementById('rph-progress-bar'), detail=document.getElementById('rph-progress-detail'), btn=document.getElementById('btn-generate-bulk');
@@ -1712,7 +1737,7 @@ handleGenerateBulkRPH = async function() {
         const s=sessions[i]; if(status)status.textContent=`Menjana RPH ${i+1}/${sessions.length}: ${s.kelas} – ${s.subjek}`; if(detail)detail.textContent=`${s.displayDate} · Minggu RPT ${s.rptWeek||'-'}`;
         try {
             const g=await generateSingleRPHWithRetry(s);
-            data.savedRPHs.unshift({id:Date.now()+'_'+Math.random().toString(36).slice(2,7),date:s.date,displayDate:s.displayDate,hari:s.hari,kelas:s.kelas,subjek:s.subjek,title:`RPH: ${s.subjek} (${s.kelas})`,meta:`Tarikh: ${s.displayDate} (${s.hari}) | Masa: ${s.masa}`,sub:`Subjek: ${s.subjek} | Kelas: ${s.kelas} | Tajuk: ${s.topic}`,topic:s.topic,contentStandard:s.contentStandard,learningStandard:s.learningStandard,rptReference:s.reference,rptWeek:s.rptWeek,rptId:s.rptId,objectives:g.objectives,emk:g.emk,bbb:g.bbb,induksi:g.induksi,utama:g.utama,penutup:g.penutup,refleksi:'',createdAt:new Date().toLocaleString('ms-MY')});
+            data.savedRPHs.unshift({id:Date.now()+'_'+Math.random().toString(36).slice(2,7),date:s.date,displayDate:s.displayDate,hari:s.hari,kelas:s.kelas,subjek:s.subjek,title:`RPH: ${s.subjek} (${s.kelas})`,meta:`Tarikh: ${s.displayDate} (${s.hari}) | Masa: ${s.masa}`,sub:`Subjek: ${s.subjek} | Kelas: ${s.kelas} | Tajuk: ${s.topic}`,topic:s.topic,contentStandard:s.contentStandard,learningStandard:s.learningStandard,rptReference:s.reference,rptWeek:s.rptWeek,rptId:s.rptId,languageAwareness:s.languageAwareness||false,grammarFocus:s.grammarFocus||'',integratedSkills:s.integratedSkills||'',syllabusSource:s.syllabusSource||'',objectives:g.objectives,emk:g.emk,bbb:g.bbb,induksi:g.induksi,utama:g.utama,penutup:g.penutup,refleksi:'',createdAt:new Date().toLocaleString('ms-MY')});
             saveAppData(data); completed++;
         } catch(err){console.error(err);showNotification(`Gagal ${s.kelas} ${s.subjek}: ${err.message}`);}
         if(count)count.textContent=`${completed} / ${sessions.length} Selesai`; if(bar)bar.style.width=`${Math.round((i+1)/sessions.length*100)}%`;
@@ -1728,8 +1753,9 @@ generateSingleRPHWithRetry = async function(session, retryCount=0) {
     const search=((session.subjek||'')+' '+(session.kelas||'')).toLowerCase();
     const english=/english|inggeris|\bdlp\b|\bbi\b/.test(search);
     const language=english?'Bahasa Inggeris sepenuhnya':'Bahasa Melayu sepenuhnya (Rumi)';
+    const la=!!session.languageAwareness;
     const prompt=`Anda pakar pedagogi KPM Malaysia. Hasilkan RPH berdasarkan data RPT yang telah disemak guru. Jangan cipta, ubah atau tambah kod standard.
-Tarikh: ${session.displayDate} (${session.hari})\nMasa/Kelas: ${session.masa} | ${session.kelas}\nSubjek: ${session.subjek}\nMinggu RPT Kumpulan B: ${session.rptWeek||'-'}\nTajuk/Fokus: ${session.topic}\nCONTENT/STANDARD KANDUNGAN: ${session.contentStandard}\nLEARNING/STANDARD PEMBELAJARAN: ${session.learningStandard}\nRujukan/BBM RPT: ${session.reference||'-'}\nAras murid: ${session.level}\n\nSyarat: Bahasa ${language}. Objektif mesti boleh diukur dan selari terus dengan SP. Aktiviti PdP mesti mengajar kemahiran/pengetahuan dalam SP. Aktiviti utama 3-4 langkah padat. Jangan reka kod SK/SP. Refleksi biarkan kosong untuk diisi guru. Pulangkan JSON sahaja dengan keys objectives, emk, bbb, induksi, utama, penutup, refleksi.`;
+Tarikh: ${session.displayDate} (${session.hari})\nMasa/Kelas: ${session.masa} | ${session.kelas}\nSubjek: ${session.subjek}\nMinggu RPT Kumpulan B: ${session.rptWeek||'-'}\nTajuk/Fokus: ${session.topic}\nCONTENT/STANDARD KANDUNGAN: ${session.contentStandard||'Tidak berkenaan / tidak dinyatakan'}\nLEARNING/STANDARD PEMBELAJARAN: ${session.learningStandard||'Tidak berkenaan / tidak dinyatakan'}\nRujukan/BBM RPT: ${session.reference||'-'}\nAras murid: ${session.level}\n${la ? `SLOT KHAS LANGUAGE AWARENESS. Fokus Grammar/Vocabulary yang disahkan guru: ${session.grammarFocus}. Kemahiran terintegrasi (jika ditetapkan guru): ${session.integratedSkills||'Tidak ditetapkan'}. Rujukan syllabus: ${session.syllabusSource}. DSKP Year 4/5 menyenaraikan grammar yang sesuai mengikut tahun tetapi tidak menetapkan agihan mingguan; gunakan hanya fokus yang ditaip guru. Jangan cipta kod SK/SP khusus Language Awareness. Jika tiada kemahiran utama ditetapkan, nyatakan SK/SP sebagai tidak berkenaan untuk slot ini. Grammar mesti diajar melalui konteks, contoh, latihan dan penggunaan, bukan penerangan peraturan yang panjang.` : ''}\n\nSyarat: Bahasa ${language}. ${la ? 'Objektif mesti mengukur penggunaan grammar/vocabulary dalam konteks aktiviti. Jangan cipta kod SK/SP. Kemahiran bahasa boleh diintegrasikan hanya mengikut arahan guru.' : 'Objektif mesti boleh diukur dan selari terus dengan SP. Aktiviti PdP mesti mengajar kemahiran/pengetahuan dalam SP.'} Aktiviti utama 3-4 langkah padat. Refleksi biarkan kosong untuk diisi guru. Pulangkan JSON sahaja dengan keys objectives, emk, bbb, induksi, utama, penutup, refleksi.`;
     const models=['gemini-2.5-flash','gemini-2.0-flash','gemini-1.5-flash-latest']; let last='';
     for(const model of models){try{
         const res=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${key}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{responseMimeType:'application/json'}})});

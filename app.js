@@ -1390,7 +1390,7 @@ window.deleteTextbook = deleteTextbook;
    semakan sesi serta penjanaan dengan data RPT yang disahkan.
 ========================================================== */
 
-const RPT_STORAGE_VERSION = '0.6-rpt-merged-cell-fix';
+const RPT_STORAGE_VERSION = '0.7-rpt-week-detection-fix';
 
 function initializeRPTModule() {
     const form = document.getElementById('form-rpt-upload');
@@ -1446,8 +1446,14 @@ function parseRPTHtml(html, meta) {
         const d = tail.match(datePattern);
         return d ? { start: toISODate(d[1],d[2],d[3]), end: toISODate(d[4],d[5],d[6]), range: `${d[1].padStart(2,'0')}/${d[2].padStart(2,'0')}/${d[3]} – ${d[4].padStart(2,'0')}/${d[5].padStart(2,'0')}/${d[6]}` } : null;
     };
+    // Nombor minggu dalam DOCX kadangkala didahului aksara pemisah
+    // akibat struktur jadual/sel gabung yang ditukar oleh Mammoth.
+    // Cari nombor yang berada tepat sebelum label Group A/B, bukan nombor tarikh.
     const weekFrom = (text) => {
-        const m = String(text || '').match(/^\s*(?:week|minggu)?\s*(\d{1,2})(?:\s*[-–]\s*(\d{1,2}))?/i);
+        const normalized = String(text || '').replace(/[|\u00a0]/g, ' ').replace(/\s+/g, ' ').trim();
+        let m = normalized.match(/(?:^|\s)(?:week|minggu)?\s*(\d{1,2})(?:\s*[-–]\s*\d{1,2})?\s*(?=(?:group\s*[ab]|kump(?:ulan)?\s*[ab])\s*:)/i);
+        if (!m) m = normalized.match(/^\s*(?:week|minggu)\s*(\d{1,2})\b/i);
+        if (!m) m = normalized.match(/^\s*(\d{1,2})\s*$/);
         return m ? Number(m[1]) : null;
     };
     const ensureWeek = (week, date) => {
@@ -1603,6 +1609,10 @@ function renderRPTLibrary() {
         <div class="flex flex-wrap justify-between gap-2"><strong class="text-slate-800">${escapeHTML(r.subject)} – ${escapeHTML(r.grade)}</strong><span class="text-xs text-emerald-700 font-bold">${r.weeks.length} minggu Kumpulan B</span></div>
         <p class="text-xs text-slate-500 mt-1">${escapeHTML(r.fileName)} · ${escapeHTML(r.uploadedAt || '')}</p>
         <p class="text-xs text-slate-600 mt-2">${r.weeks[0]?.dateRange || ''} hingga ${r.weeks[r.weeks.length-1]?.dateRange || ''}</p>
+        <details class="mt-3 text-xs text-slate-600">
+          <summary class="cursor-pointer font-semibold text-blue-700">Lihat pecahan minggu yang diekstrak</summary>
+          <ol class="mt-2 space-y-1 list-decimal pl-5">${r.weeks.map(w => `<li>Minggu ${w.week}: ${escapeHTML(w.dateRange || '')}${w.topic ? ` — ${escapeHTML(String(w.topic).split('\n')[0].slice(0,100))}` : ''}</li>`).join('')}</ol>
+        </details>
         <button type="button" onclick="deleteRPT('${r.id}')" class="mt-3 text-xs text-red-600 font-semibold">Padam RPT</button>
       </article>`).join('') : '<p class="text-sm text-slate-400">Belum ada RPT dimuat naik.</p>';
 }

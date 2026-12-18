@@ -1390,7 +1390,7 @@ window.deleteTextbook = deleteTextbook;
    semakan sesi serta penjanaan dengan data RPT yang disahkan.
 ========================================================== */
 
-const RPT_STORAGE_VERSION = '0.5-rpt-table-parser';
+const RPT_STORAGE_VERSION = '0.6-rpt-merged-cell-fix';
 
 function initializeRPTModule() {
     const form = document.getElementById('form-rpt-upload');
@@ -1460,20 +1460,52 @@ function parseRPTHtml(html, meta) {
         // BI: satu baris jadual = satu lesson; minggu/tarikh berada dalam sel pertama.
         tables.forEach(table => {
             const rows = [...table.querySelectorAll('tr')];
+            // Mammoth boleh menggugurkan sel minggu yang digabung (rowspan) pada baris berikutnya.
+            // Simpan konteks minggu/tarikh terakhir dan gunakan untuk baris lesson yang mewarisinya.
+            let activeWeek = null;
+            let activeDate = null;
             rows.forEach((tr, index) => {
                 if (index === 0) return; // kepala jadual
                 const cells = [...tr.querySelectorAll('th,td')].map(c => cleanRPTText(c.textContent));
                 if (cells.length < 3) return;
-                const first = cells[0] || '';
-                const week = weekFrom(first);
-                const date = groupBDate(first);
-                if (!week || !date) return;
+
+                let week = null;
+                let date = null;
+                let weekCellIndex = -1;
+                for (let ci = 0; ci < cells.length; ci++) {
+                    const candidateDate = groupBDate(cells[ci]);
+                    const candidateWeek = weekFrom(cells[ci]);
+                    if (candidateDate && candidateWeek) {
+                        week = candidateWeek;
+                        date = candidateDate;
+                        weekCellIndex = ci;
+                        activeWeek = week;
+                        activeDate = date;
+                        break;
+                    }
+                }
+
                 const rowText = cells.join(' ');
                 // Jangan anggap orientasi, cuti, ulang kaji atau pengurusan akhir tahun sebagai lesson PdP.
-                if (/orientasi|cuti|pengurusan akhir tahun|ujian akhir sesi|\buasa\b|^revision$/i.test(rowText)) return;
-                const lessonCell = cells[1] || '';
-                const standardsCell = cells[2] || '';
-                const referenceCell = cells[3] || '';
+                if (/orientasi|cuti|pengurusan akhir tahun|ujian akhir sesi|\buasa\b|^revision$/i.test(rowText)) {
+                    if (/cuti|orientasi|pengurusan akhir tahun|ujian akhir sesi|\buasa\b/i.test(rowText)) {
+                        activeWeek = null;
+                        activeDate = null;
+                    }
+                    return;
+                }
+
+                // Jika sel minggu digabung dan tidak diulang dalam HTML, baris lesson bermula pada cells[0].
+                let lessonIndex = weekCellIndex >= 0 ? weekCellIndex + 1 : 0;
+                if (!week || !date) {
+                    if (!activeWeek || !activeDate) return;
+                    week = activeWeek;
+                    date = activeDate;
+                    lessonIndex = 0;
+                }
+                const lessonCell = cells[lessonIndex] || '';
+                const standardsCell = cells[lessonIndex + 1] || '';
+                const referenceCell = cells[lessonIndex + 2] || '';
                 if (!/lesson\s*:/i.test(lessonCell)) return;
                 const bucket = ensureWeek(week, date);
                 const fields = extractRPTFields(standardsCell, meta.subject);

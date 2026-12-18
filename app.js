@@ -1390,7 +1390,7 @@ window.deleteTextbook = deleteTextbook;
    semakan sesi serta penjanaan dengan data RPT yang disahkan.
 ========================================================== */
 
-const RPT_STORAGE_VERSION = '0.8-rpt-row-context-fix';
+const RPT_STORAGE_VERSION = '0.9-full-lesson-audit';
 
 function initializeRPTModule() {
     const form = document.getElementById('form-rpt-upload');
@@ -1569,8 +1569,9 @@ function parseRPTHtml(html, meta) {
             w.contentStandard = [...new Set(lessons.map(x=>x.contentStandard).filter(Boolean))].join('\n');
             w.learningStandard = [...new Set(lessons.map(x=>x.learningStandard).filter(Boolean))].join('\n');
             w.reference = [...new Set(lessons.map(x=>x.reference).filter(Boolean))].join('\n');
+            // Kekalkan objek lesson satu per satu untuk audit dan pemadanan RPH.
+            w.lessons = lessons.map(({signature, ...lesson}) => lesson);
         }
-        delete w.lessons;
         return w;
     }).filter(w => w.startDate && w.endDate && (w.topic || w.contentStandard || w.learningStandard));
 
@@ -1602,9 +1603,10 @@ function renderRPTLibrary() {
         <div class="flex flex-wrap justify-between gap-2"><strong class="text-slate-800">${escapeHTML(r.subject)} – ${escapeHTML(r.grade)}</strong><span class="text-xs text-emerald-700 font-bold">${r.weeks.length} minggu Kumpulan B</span></div>
         <p class="text-xs text-slate-500 mt-1">${escapeHTML(r.fileName)} · ${escapeHTML(r.uploadedAt || '')}</p>
         <p class="text-xs text-slate-600 mt-2">${r.weeks[0]?.dateRange || ''} hingga ${r.weeks[r.weeks.length-1]?.dateRange || ''}</p>
+        <p class="text-xs text-slate-600 mt-1">${r.weeks.reduce((n,w)=>n+(Array.isArray(w.lessons)?w.lessons.length:0),0)} lesson disimpan dalam ${r.weeks.length} minggu.</p>
         <details class="mt-3 text-xs text-slate-600">
-          <summary class="cursor-pointer font-semibold text-blue-700">Lihat pecahan minggu yang diekstrak</summary>
-          <ol class="mt-2 space-y-1 list-decimal pl-5">${r.weeks.map(w => `<li>Minggu ${w.week}: ${escapeHTML(w.dateRange || '')}${w.topic ? ` — ${escapeHTML(String(w.topic).split('\n')[0].slice(0,100))}` : ''}</li>`).join('')}</ol>
+          <summary class="cursor-pointer font-semibold text-blue-700">Lihat pecahan minggu dan semua lesson</summary>
+          <ol class="mt-2 space-y-3 list-decimal pl-5">${r.weeks.map(w => `<li><div class="font-semibold text-slate-700">Minggu ${w.week}: ${escapeHTML(w.dateRange || '')}</div>${Array.isArray(w.lessons) && w.lessons.length ? `<ol class="mt-1 ml-4 list-disc space-y-1">${w.lessons.map((lesson,i)=>`<li>${escapeHTML(lesson.title || `Lesson ${i+1}`)}${lesson.contentStandard ? `<div class="text-slate-500 mt-0.5">SK: ${escapeHTML(lesson.contentStandard)}</div>` : ''}${lesson.learningStandard ? `<div class="text-slate-500">SP: ${escapeHTML(lesson.learningStandard)}</div>` : ''}</li>`).join('')}</ol>` : `<div class="mt-1 text-amber-700">Tiada lesson direkodkan.</div>`}</li>`).join('')}</ol>
         </details>
         <button type="button" onclick="deleteRPT('${r.id}')" class="mt-3 text-xs text-red-600 font-semibold">Padam RPT</button>
       </article>`).join('') : '<p class="text-sm text-slate-400">Belum ada RPT dimuat naik.</p>';

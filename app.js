@@ -1390,7 +1390,7 @@ window.deleteTextbook = deleteTextbook;
    semakan sesi serta penjanaan dengan data RPT yang disahkan.
 ========================================================== */
 
-const RPT_STORAGE_VERSION = '0.7-rpt-week-detection-fix';
+const RPT_STORAGE_VERSION = '0.8-rpt-row-context-fix';
 
 function initializeRPTModule() {
     const form = document.getElementById('form-rpt-upload');
@@ -1463,56 +1463,49 @@ function parseRPTHtml(html, meta) {
     };
 
     if (!isRBT) {
-        // BI: satu baris jadual = satu lesson; minggu/tarikh berada dalam sel pertama.
+        // BI: jangan bergantung pada satu indeks sel. Mammoth mungkin memecahkan
+        // atau menggugurkan sel gabung; cari minggu, tarikh dan lesson merentas baris.
         tables.forEach(table => {
             const rows = [...table.querySelectorAll('tr')];
-            // Mammoth boleh menggugurkan sel minggu yang digabung (rowspan) pada baris berikutnya.
-            // Simpan konteks minggu/tarikh terakhir dan gunakan untuk baris lesson yang mewarisinya.
             let activeWeek = null;
             let activeDate = null;
             rows.forEach((tr, index) => {
                 if (index === 0) return; // kepala jadual
                 const cells = [...tr.querySelectorAll('th,td')].map(c => cleanRPTText(c.textContent));
-                if (cells.length < 3) return;
+                if (!cells.length) return;
+                const rowText = cells.join(' | ');
+                const lessonIndex = cells.findIndex(c => /\blesson\s*:/i.test(c));
+                const firstCell = cells[0] || '';
 
-                let week = null;
-                let date = null;
-                let weekCellIndex = -1;
-                for (let ci = 0; ci < cells.length; ci++) {
-                    const candidateDate = groupBDate(cells[ci]);
-                    const candidateWeek = weekFrom(cells[ci]);
-                    if (candidateDate && candidateWeek) {
-                        week = candidateWeek;
-                        date = candidateDate;
-                        weekCellIndex = ci;
-                        activeWeek = week;
-                        activeDate = date;
-                        break;
-                    }
+                // Minggu biasanya pada sel pertama; tarikh Group B boleh berada
+                // pada sel yang sama atau sel berasingan.
+                let detectedWeek = weekFrom(firstCell);
+                if (detectedWeek == null && cells.length === 1) detectedWeek = weekFrom(rowText);
+                let detectedDate = groupBDate(rowText);
+
+                if (detectedWeek != null && detectedDate) {
+                    activeWeek = detectedWeek;
+                    activeDate = detectedDate;
+                } else if (detectedWeek != null && activeDate) {
+                    // Sesetengah jadual mengulang nombor minggu tetapi tidak tarikh.
+                    activeWeek = detectedWeek;
+                } else if (detectedDate && activeWeek != null) {
+                    activeDate = detectedDate;
                 }
 
-                const rowText = cells.join(' ');
-                // Jangan anggap orientasi, cuti, ulang kaji atau pengurusan akhir tahun sebagai lesson PdP.
-                if (/orientasi|cuti|pengurusan akhir tahun|ujian akhir sesi|\buasa\b|^revision$/i.test(rowText)) {
-                    if (/cuti|orientasi|pengurusan akhir tahun|ujian akhir sesi|\buasa\b/i.test(rowText)) {
-                        activeWeek = null;
-                        activeDate = null;
-                    }
-                    return;
-                }
+                // Baris orientasi/cuti/revision tanpa lesson bukan minggu PdP.
+                // Jangan kosongkan konteks jika baris itu membawa tarikh minggu
+                // seterusnya (contohnya Orientation Week pada halaman pertama).
+                if (lessonIndex < 0) return;
 
-                // Jika sel minggu digabung dan tidak diulang dalam HTML, baris lesson bermula pada cells[0].
-                let lessonIndex = weekCellIndex >= 0 ? weekCellIndex + 1 : 0;
-                if (!week || !date) {
-                    if (!activeWeek || !activeDate) return;
-                    week = activeWeek;
-                    date = activeDate;
-                    lessonIndex = 0;
-                }
+                let week = detectedWeek != null ? detectedWeek : activeWeek;
+                let date = detectedDate || activeDate;
+                if (week == null || !date) return;
+
+                // Gunakan kedudukan sebenar sel lesson untuk mencari SK/SP dan BBM.
                 const lessonCell = cells[lessonIndex] || '';
                 const standardsCell = cells[lessonIndex + 1] || '';
-                const referenceCell = cells[lessonIndex + 2] || '';
-                if (!/lesson\s*:/i.test(lessonCell)) return;
+                const referenceCell = cells[lessonIndex + 2] || cells[cells.length - 1] || '';
                 const bucket = ensureWeek(week, date);
                 const fields = extractRPTFields(standardsCell, meta.subject);
                 const lesson = {
